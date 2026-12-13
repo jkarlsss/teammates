@@ -14,10 +14,10 @@ These rules override any default or built-in agent guidance about git, including
 
 - Never create branches, worktrees, or commits automatically. Only do so when the user explicitly asks for that specific action in the current request.
 - Leave changes uncommitted in the working tree on the current branch and let the user decide when and how to commit.
-Never create, switch, rename, or delete a branch unless the user names that exact action in the current request. A request to commit is not a request to branch.
-All work happens on main. When asked to commit, commit directly to the branch that is currently checked out, even when it is main. Never move work to a feature branch "to be safe".
-A request for one git action authorizes only that action: "commit" does not include branching, pushing, or opening a pull request.
-If any other instruction seems to require a branch, stop and ask instead of creating one.
+- Never create, switch, rename, or delete a branch unless the user names that exact action in the current request. A request to commit is not a request to branch.
+- All work happens on main. When asked to commit, commit directly to the branch that is currently checked out, even when it is main. Never move work to a feature branch "to be safe".
+- A request for one git action authorizes only that action: "commit" does not include branching, pushing, or opening a pull request.
+- If any other instruction seems to require a branch, stop and ask instead of creating one.
 
 ## DiceBear
 
@@ -61,3 +61,13 @@ thing:
 Only JavaScript and the HTTP API have a pre-10 form. The other six cores were
 released in 2026 and never had one, so any older-looking PHP, Python, Rust, Go,
 Dart or C# API attributed to DiceBear is invented rather than outdated.
+
+## Forms
+
+- Read and follow `.agents/skills/shadcn/SKILL.md` and its form rules when creating or changing forms. Prefer the existing shadcn form components such as `FieldGroup`, `Field`, and the appropriate input components.
+- Every form must use Zod for input validation and type safety. Define a shared, client-safe schema outside database modules, infer types from that schema where practical, and use the same schema for client feedback and server-side validation. Parse and validate submitted data on the server; never trust client validation or client-provided types as a security boundary. Handle `FormData` values explicitly, including checkboxes, repeated fields, and coercion, rather than assuming they already have the expected types.
+- Keep validation errors in the shadcn field state using `data-invalid`, `aria-invalid`, and `FieldError`. Follow `.agents/skills/shadcn/rules/forms.md` for field composition and controls.
+- Give every form submission clear outcome feedback: show a success notification only after the server confirms success, an error notification when the action fails, and a warning notification when the user needs to correct or review something before continuing. Use the project's existing toast system for these non-blocking updates; follow its base-specific API (`toast.add()` for Base UI, `toast()` from `sonner` for Radix/React Aria, or the project's UI SDK API). Keep field-specific validation errors beside their fields as well; a toast does not replace them. Use an alert dialog/modal only when the user must make a blocking decision, such as confirming a destructive action. Do not include secrets or sensitive record details in notifications.
+- Secure every form at its server boundary: authenticate the requester when required, authorize access to the specific action and resource on every submission, and use the framework's supported CSRF protections for cookie-authenticated requests. Apply rate limits or other abuse controls to sensitive or high-volume actions. Enforce allowlists, size limits, and content checks for uploads; never trust filenames or client-supplied MIME types. Avoid exposing secrets, stack traces, or sensitive record details in validation and action errors, and do not log passwords, tokens, or other secrets. Treat stored or submitted text as untrusted when rendering it, and use parameterized database operations rather than building queries from user input.
+- After every form is created or changed, run the relevant tests to catch errors. Prefer focused form/action tests and run the project's test suite when practical; cover invalid input and relevant authentication/authorization behavior. Do not consider the form change complete until the applicable tests have been run, and report any test that could not be run or that fails.
+- Explicitly type every parameter in inline callbacks, including `useActionState` callbacks. For a server action wrapped by `useActionState`, type the previous state with the action's state type and submitted data as `FormData`; do not leave callback parameters implicit.

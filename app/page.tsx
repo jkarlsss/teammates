@@ -1,8 +1,7 @@
-import { Plus } from "lucide-react"
 import { randomUUID } from "node:crypto"
 import { connection } from "next/server"
 
-import { Button } from "@/components/ui/button"
+import { BotDialog } from "@/components/bot-dialog"
 import { ChatAvatar } from "@/components/chat-avatar"
 import {
   Empty,
@@ -28,10 +27,7 @@ export default async function Page() {
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent className="w-auto">
-          <Button variant="secondary">
-            <Plus data-icon="inline-start" />
-            Create a new bot
-          </Button>
+          <BotDialog />
         </EmptyContent>
       </Empty>
     </main>
