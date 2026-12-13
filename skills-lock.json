@@ -1,5 +1,19 @@
 {
   "skills": {
+    "ai-elements": {
+      "commit": "6a8870c5b99e77bcf812ffe0bba6c3fba8fbdb12",
+      "computedHash": "e92b5aca35680ce4a8ed672ae9d8d8b58335e7fd48e3321911590882a7e7f619",
+      "skillPath": "skills/ai-elements/SKILL.md",
+      "source": "vercel/ai-elements",
+      "sourceType": "github"
+    },
+    "ai-sdk": {
+      "commit": "2c6308e770ace7cbce9d83e953e123571b5119ba",
+      "computedHash": "33a5d788a981e49991a8be9bf8e3da76846fd6f2bb4c21bb21ac58753ed8baf1",
+      "skillPath": "skills/ai-sdk/SKILL.md",
+      "source": "vercel/ai",
+      "sourceType": "github"
+    },
     "clerk": {
       "commit": "f25dff657c833aba94556b4b117272c1975e04f5",
       "computedHash": "1ce4e78b0b8c48cab3ffc5777e499970176e0ef6a9f2ebf4539bf1ba7ea3cdcf",
@@ -159,6 +173,13 @@
       "computedHash": "66b99dfa063b1c405155e9bffd99c04ca3e312e81b168d540b757bb194b7400a",
       "skillPath": "skills/deploy-to-vercel/SKILL.md",
       "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "migrate-ai-sdk-v6-to-v7": {
+      "commit": "2c6308e770ace7cbce9d83e953e123571b5119ba",
+      "computedHash": "1b2e1de680feb538876987eaa8bbbb137c697a6eb841e38f8bd0d6a7dd5b19d3",
+      "skillPath": "skills/migrate-ai-sdk-v6-to-v7/SKILL.md",
+      "source": "vercel/ai",
       "sourceType": "github"
     },
     "migrate-radix-to-base": {
