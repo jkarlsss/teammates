@@ -54,8 +54,21 @@ const jobPresets = [
 
 const initialState: CreateBotState = { success: false }
 
-export function BotDialog() {
-  const [open, setOpen] = useState(false)
+export function BotDialog({
+  open: controlledOpen,
+  onOpenChange,
+  showTrigger = true,
+}: {
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  showTrigger?: boolean
+} = {}) {
+  const [internalOpen, setInternalOpen] = useState(false)
+  const open = controlledOpen ?? internalOpen
+  const setOpen = (nextOpen: boolean) => {
+    if (controlledOpen === undefined) setInternalOpen(nextOpen)
+    onOpenChange?.(nextOpen)
+  }
   const [avatarSeed, setAvatarSeed] = useState("Ada")
   const [job, setJob] = useState(jobPresets[0].job)
   const [instructions, setInstructions] = useState(jobPresets[0].instructions)
@@ -120,10 +133,12 @@ export function BotDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button variant="secondary" />}>
-        <Plus data-icon="inline-start" />
-        Create a new bot
-      </DialogTrigger>
+      {showTrigger && (
+        <DialogTrigger render={<Button variant="secondary" />}>
+          <Plus data-icon="inline-start" />
+          Create a new bot
+        </DialogTrigger>
+      )}
       <DialogContent className="dark gap-0 p-0 sm:max-w-lg">
         <form action={formAction} onSubmit={handleSubmit}>
           <DialogHeader className="gap-1 px-4 pt-4 pb-3">
