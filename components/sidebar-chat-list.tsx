@@ -1,4 +1,7 @@
+"use client"
+
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { formatDistanceToNowStrict } from "date-fns"
 
 import { ChatAvatar } from "@/components/chat-avatar"
@@ -9,44 +12,60 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { getUserChats } from "@/queries/bots"
+import type { getUserChats } from "@/queries/bots"
 
-export async function SidebarChatList() {
-  const chats = await getUserChats()
+type UserChat = Awaited<ReturnType<typeof getUserChats>>[number]
+
+export function SidebarChatList({ chats }: { chats: UserChat[] }) {
+  const pathname = usePathname()
 
   return (
     <SidebarGroup>
       <SidebarGroupContent>
-        <SidebarMenu>
-          {chats.map((chat) => (
-            <SidebarMenuItem key={chat.id}>
-              <SidebarMenuButton
-                render={<Link href={`/chats/${chat.id}`} />}
-                size="lg"
-                className="h-auto gap-3 px-3 py-1"
+        <SidebarMenu className="gap-2">
+          {chats.map((chat) => {
+            const href = `/chats/${chat.id}`
+            const isActive = pathname === href
+
+            return (
+              <SidebarMenuItem
+                key={chat.id}
+                className="group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center"
               >
-                <ChatAvatar
-                  seed={chat.botAvatar ?? chat.id}
-                  className="size-10 shrink-0"
-                />
-                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="flex min-w-0 items-center justify-between gap-2">
-                    <span className="truncate font-medium">
-                      {chat.botName ?? chat.name ?? "New chat"}
+                <SidebarMenuButton
+                  render={
+                    <Link
+                      href={href}
+                      aria-current={isActive ? "page" : undefined}
+                    />
+                  }
+                  isActive={isActive}
+                  size="lg"
+                  className="h-auto gap-3 px-3 py-1 group-data-[collapsible=icon]:size-12! group-data-[collapsible=icon]:p-1!"
+                >
+                  <ChatAvatar
+                    seed={chat.botAvatar ?? chat.id}
+                    className="size-10 shrink-0"
+                  />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex min-w-0 items-center justify-between gap-2">
+                      <span className="truncate font-medium">
+                        {chat.botName ?? chat.name ?? "New chat"}
+                      </span>
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {formatDistanceToNowStrict(chat.lastMessageAt)}
+                      </span>
                     </span>
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {formatDistanceToNowStrict(chat.lastMessageAt)}
-                    </span>
+                    {chat.lastMessagePreview && (
+                      <span className="truncate text-muted-foreground">
+                        {chat.lastMessagePreview}
+                      </span>
+                    )}
                   </span>
-                  {chat.lastMessagePreview && (
-                    <span className="truncate text-muted-foreground">
-                      {chat.lastMessagePreview}
-                    </span>
-                  )}
-                </span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )
+          })}
         </SidebarMenu>
       </SidebarGroupContent>
     </SidebarGroup>

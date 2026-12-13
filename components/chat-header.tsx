@@ -1,0 +1,63 @@
+"use client"
+
+import { useState } from "react"
+import { Monitor } from "lucide-react"
+
+import { BotDialog } from "@/components/bot-dialog"
+import { ChatAvatar } from "@/components/chat-avatar"
+import { Button } from "@/components/ui/button"
+
+export function ChatHeader({
+  bot,
+}: {
+  bot: {
+    id: string
+    name: string
+    avatar: string
+    job: string
+    instructions: string
+  } | null
+}) {
+  const [editOpen, setEditOpen] = useState(false)
+
+  return (
+    <header className="flex h-16 w-full items-center justify-between border-b-[0.25px] border-white/30 bg-black px-5 text-white">
+      <div className="flex min-w-0 items-center gap-2">
+        {bot ? (
+          <>
+            <h1 className="min-w-0 truncate text-lg font-semibold">
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-auto max-w-full gap-2 px-1.5 py-1 text-inherit hover:bg-white/10 hover:text-white"
+                aria-label={`Edit ${bot.name}`}
+                onClick={() => setEditOpen(true)}
+              >
+                <ChatAvatar seed={bot.avatar} className="size-7 shrink-0" />
+                <span className="truncate">{bot.name}</span>
+              </Button>
+            </h1>
+            <BotDialog
+              bot={bot}
+              open={editOpen}
+              onOpenChange={setEditOpen}
+              showTrigger={false}
+            />
+          </>
+        ) : (
+          <h1 className="truncate text-lg font-semibold">Chat</h1>
+        )}
+      </div>
+
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Desktop view"
+        className="hidden text-white hover:bg-white/10 hover:text-white md:inline-flex"
+      >
+        <Monitor />
+      </Button>
+    </header>
+  )
+}

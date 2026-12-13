@@ -1,10 +1,24 @@
 "use client"
 
 import { startTransition, useActionState, useState, type FormEvent } from "react"
-import { Plus, Shuffle } from "lucide-react"
+import { Plus, Shuffle, Trash2 } from "lucide-react"
 
-import { createBot, type CreateBotState } from "@/actions/bot"
+import {
+  createBot,
+  deleteBot,
+  updateBot,
+  type CreateBotState,
+} from "@/actions/bot"
 import { ChatAvatar } from "@/components/chat-avatar"
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -26,6 +40,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
+import { toast } from "@/components/ui/toast"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { createBotSchema } from "@/lib/schemas/bot"
 
@@ -58,10 +73,18 @@ export function BotDialog({
   open: controlledOpen,
   onOpenChange,
   showTrigger = true,
+  bot,
 }: {
   open?: boolean
   onOpenChange?: (open: boolean) => void
   showTrigger?: boolean
+  bot?: {
+    id: string
+    name: string
+    avatar: string
+    job: string
+    instructions: string
+  }
 } = {}) {
   const [internalOpen, setInternalOpen] = useState(false)
   const open = controlledOpen ?? internalOpen
@@ -69,19 +92,35 @@ export function BotDialog({
     if (controlledOpen === undefined) setInternalOpen(nextOpen)
     onOpenChange?.(nextOpen)
   }
-  const [avatarSeed, setAvatarSeed] = useState("Ada")
-  const [job, setJob] = useState(jobPresets[0].job)
-  const [instructions, setInstructions] = useState(jobPresets[0].instructions)
-  const [selectedPreset, setSelectedPreset] = useState(jobPresets[0].job)
+  const [avatarSeed, setAvatarSeed] = useState(bot?.avatar ?? "Ada")
+  const [name, setName] = useState(bot?.name ?? "")
+  const [job, setJob] = useState(bot?.job ?? jobPresets[0].job)
+  const [instructions, setInstructions] = useState(
+    bot?.instructions ?? jobPresets[0].instructions
+  )
+  const [selectedPreset, setSelectedPreset] = useState(
+    jobPresets.find((preset) => preset.job === bot?.job)?.job ??
+      (bot ? "" : jobPresets[0].job)
+  )
   const [clientFieldErrors, setClientFieldErrors] = useState<
     CreateBotState["fieldErrors"]
   >({})
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [isDeletePending, setIsDeletePending] = useState(false)
   const [state, formAction, isPending] = useActionState(
     async (previousState: CreateBotState, formData: FormData) => {
-      const result = await createBot(previousState, formData)
+      const result = bot
+        ? await updateBot(previousState, bot.id, formData)
+        : await createBot(previousState, formData)
 
       if (result.success) {
+        toast.add({
+          title: bot ? "Bot updated." : "Bot created.",
+          type: "success",
+        })
         startTransition(() => setOpen(false))
+      } else if (result.error) {
+        toast.add({ title: result.error, type: "error" })
       }
 
       return result
@@ -117,6 +156,7 @@ export function BotDialog({
     }
 
     setClientFieldErrors(fieldErrors)
+    toast.add({ title: "Review the highlighted fields.", type: "warning" })
   }
 
   const fieldErrors = { ...state.fieldErrors, ...clientFieldErrors }
@@ -131,8 +171,52 @@ export function BotDialog({
     }
   }
 
+  function handleOpenChange(nextOpen: boolean) {
+    if (nextOpen) {
+      setAvatarSeed(bot?.avatar ?? "Ada")
+      setName(bot?.name ?? "")
+      setJob(bot?.job ?? jobPresets[0].job)
+      setInstructions(bot?.instructions ?? jobPresets[0].instructions)
+      setSelectedPreset(
+        jobPresets.find((preset) => preset.job === bot?.job)?.job ??
+          (bot ? "" : jobPresets[0].job)
+      )
+      setClientFieldErrors({})
+    }
+    setOpen(nextOpen)
+  }
+
+  async function handleDelete() {
+    if (!bot || isDeletePending) return
+
+    setIsDeletePending(true)
+    try {
+      const result = await deleteBot(bot.id)
+
+      if (!result.success) {
+        toast.add({
+          title:
+            result.error ?? "We couldn't delete this bot. Please try again.",
+          type: "error",
+        })
+        return
+      }
+
+      toast.add({ title: "Bot deleted.", type: "success" })
+      setDeleteConfirmOpen(false)
+      startTransition(() => setOpen(false))
+    } catch {
+      toast.add({
+        title: "We couldn't delete this bot. Please try again.",
+        type: "error",
+      })
+    } finally {
+      setIsDeletePending(false)
+    }
+  }
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       {showTrigger && (
         <DialogTrigger render={<Button variant="secondary" />}>
           <Plus data-icon="inline-start" />
@@ -142,9 +226,11 @@ export function BotDialog({
       <DialogContent className="dark gap-0 p-0 sm:max-w-lg">
         <form action={formAction} onSubmit={handleSubmit}>
           <DialogHeader className="gap-1 px-4 pt-4 pb-3">
-            <DialogTitle>New bot</DialogTitle>
+            <DialogTitle>{bot ? `Edit ${bot.name}` : "New bot"}</DialogTitle>
             <DialogDescription>
-              Give it a face, a name, and a job to do.
+              {bot
+                ? "Update your bot’s face, name, and job."
+                : "Give it a face, a name, and a job to do."}
             </DialogDescription>
           </DialogHeader>
 
@@ -200,6 +286,8 @@ export function BotDialog({
                   id="bot-name"
                   name="name"
                   aria-invalid={Boolean(fieldErrors.name)}
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
                   placeholder="Ada"
                   maxLength={120}
                   required
@@ -251,20 +339,66 @@ export function BotDialog({
           </div>
 
           <DialogFooter className="mx-0 mb-0 px-4 py-3">
+            {bot && (
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => setDeleteConfirmOpen(true)}
+                disabled={isPending || isDeletePending}
+                className="sm:mr-auto"
+              >
+                <Trash2 data-icon="inline-start" />
+                Delete bot
+              </Button>
+            )}
             <DialogClose
               render={
-                <Button type="button" variant="outline" disabled={isPending} />
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isPending || isDeletePending}
+                />
               }
             >
               Cancel
             </DialogClose>
-            <Button type="submit" disabled={isPending}>
+            <Button type="submit" disabled={isPending || isDeletePending}>
               {isPending && <Spinner data-icon="inline-start" />}
-              Create bot
+              {bot ? "Save changes" : "Create bot"}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
+      {bot && (
+        <AlertDialog
+          open={deleteConfirmOpen}
+          onOpenChange={setDeleteConfirmOpen}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete {bot.name}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This permanently deletes this bot and its direct chat. This
+                action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isDeletePending}>
+                Cancel
+              </AlertDialogCancel>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleDelete}
+                disabled={isDeletePending}
+              >
+                {isDeletePending && <Spinner data-icon="inline-start" />}
+                Delete bot
+              </Button>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </Dialog>
   )
 }
