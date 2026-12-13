@@ -4,7 +4,7 @@ import { auth } from "@clerk/nextjs/server"
 import { revalidatePath } from "next/cache"
 
 import { db } from "@/lib/db"
-import { bots } from "@/lib/db/schema"
+import { bots, chatMembers, chats } from "@/lib/db/schema"
 import { createBotSchema } from "@/lib/schemas/bot"
 
 export type CreateBotState = {
@@ -50,7 +50,22 @@ export async function createBot(
   }
 
   try {
-    await db.insert(bots).values({ ...parsed.data, userId })
+    await db.transaction(async (tx) => {
+      const [bot] = await tx
+        .insert(bots)
+        .values({ ...parsed.data, userId })
+        .returning({ id: bots.id })
+
+      const [chat] = await tx
+        .insert(chats)
+        .values({ userId, kind: "direct" })
+        .returning({ id: chats.id })
+
+      await tx.insert(chatMembers).values({
+        chatId: chat.id,
+        botId: bot.id,
+      })
+    })
   } catch (error) {
     console.error("Failed to create bot:", error)
     return {

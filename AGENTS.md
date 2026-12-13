@@ -62,6 +62,11 @@ Only JavaScript and the HTTP API have a pre-10 form. The other six cores were
 released in 2026 and never had one, so any older-looking PHP, Python, Rust, Go,
 Dart or C# API attributed to DiceBear is invented rather than outdated.
 
+## Database schema
+
+- Keep `lib/db/schema.ts` and Drizzle migrations in sync. For every schema change, generate a migration with `npm run db:generate`, review the generated SQL, and include the migration and updated Drizzle metadata with the schema change.
+- Apply migrations with `npm run db:migrate` only when the user asks to migrate the configured database. Drizzle is the source of truth for schema and migration management; use `DATABASE_URL_UNPOOLED` for migrations.
+
 ## Forms
 
 - Read and follow `.agents/skills/shadcn/SKILL.md` and its form rules when creating or changing forms. Prefer the existing shadcn form components such as `FieldGroup`, `Field`, and the appropriate input components.

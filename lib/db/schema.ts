@@ -10,7 +10,7 @@ import {
 } from "drizzle-orm/pg-core"
 import { createInsertSchema } from "drizzle-zod"
 
-const chatKind = pgEnum("chat_kind", ["direct", "group"])
+export const chatKind = pgEnum("chat_kind", ["direct", "group"])
 
 export const bots = pgTable(
   "bots",
