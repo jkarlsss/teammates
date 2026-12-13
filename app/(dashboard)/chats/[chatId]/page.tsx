@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server"
 import { notFound } from "next/navigation"
 
 import { ChatHeader } from "@/components/chat-header"
+import { ChatInterface } from "@/components/chat-interface"
 import { getChatById } from "@/queries/chats"
 
 export default async function Page({
@@ -16,8 +17,9 @@ export default async function Page({
   if (!chat) notFound()
 
   return (
-    <main className="dark min-h-svh bg-background text-foreground">
+    <main className="dark flex min-h-svh flex-col bg-background text-foreground">
       <ChatHeader bot={chat.bot} />
+      <ChatInterface />
     </main>
   )
 }
