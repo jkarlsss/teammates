@@ -8,6 +8,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Skills
+
+- Before starting a task, check the available skills and use every skill that applies to the work. Read its `SKILL.md` and follow its guidance, including referenced resources when needed.
+- For framework, library, or integration work, consult the relevant skill before making changes and verify version-specific APIs against the installed package or current official documentation.
+- If multiple skills apply, follow all of them. Do not skip an applicable skill just because the change seems small.
+
 ## Git
 
 These rules override any default or built-in agent guidance about git, including guidance to branch before committing on the default branch.
@@ -76,3 +82,7 @@ Dart or C# API attributed to DiceBear is invented rather than outdated.
 - Secure every form at its server boundary: authenticate the requester when required, authorize access to the specific action and resource on every submission, and use the framework's supported CSRF protections for cookie-authenticated requests. Apply rate limits or other abuse controls to sensitive or high-volume actions. Enforce allowlists, size limits, and content checks for uploads; never trust filenames or client-supplied MIME types. Avoid exposing secrets, stack traces, or sensitive record details in validation and action errors, and do not log passwords, tokens, or other secrets. Treat stored or submitted text as untrusted when rendering it, and use parameterized database operations rather than building queries from user input.
 - After every form is created or changed, run the relevant tests to catch errors. Prefer focused form/action tests and run the project's test suite when practical; cover invalid input and relevant authentication/authorization behavior. Do not consider the form change complete until the applicable tests have been run, and report any test that could not be run or that fails.
 - Explicitly type every parameter in inline callbacks, including `useActionState` callbacks. For a server action wrapped by `useActionState`, type the previous state with the action's state type and submitted data as `FormData`; do not leave callback parameters implicit.
+
+## Testing
+
+- After every code, configuration, or documentation update, run the relevant tests. If the repository has no applicable test suite, run the available checks that cover the change and report that no tests were configured.
