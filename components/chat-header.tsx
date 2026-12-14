@@ -5,6 +5,7 @@ import { Monitor } from "lucide-react"
 
 import { BotDialog } from "@/components/bot-dialog"
 import { ChatAvatar } from "@/components/chat-avatar"
+import { useChatPanel } from "@/components/chat-panel-layout"
 import { Button } from "@/components/ui/button"
 
 export function ChatHeader({
@@ -19,9 +20,10 @@ export function ChatHeader({
   } | null
 }) {
   const [editOpen, setEditOpen] = useState(false)
+  const { togglePanel, isPanelOpen } = useChatPanel()
 
   return (
-    <header className="flex h-16 w-full items-center justify-between border-b-[0.25px] border-white/30 bg-black px-5 text-white">
+    <header className="flex h-16 w-full shrink-0 items-center justify-between border-b-[0.25px] border-white/30 bg-black px-5 text-white">
       <div className="flex min-w-0 items-center gap-2">
         {bot ? (
           <>
@@ -54,7 +56,9 @@ export function ChatHeader({
         variant="ghost"
         size="icon-sm"
         aria-label="Desktop view"
+        aria-pressed={isPanelOpen}
         className="hidden text-white hover:bg-white/10 hover:text-white md:inline-flex"
+        onClick={togglePanel}
       >
         <Monitor />
       </Button>

@@ -92,3 +92,7 @@ Dart or C# API attributed to DiceBear is invented rather than outdated.
 
 This project has Trigger.dev agent skills installed in `.agents/skills/`. Before writing or changing Trigger.dev code (background tasks, scheduled tasks, realtime, or chat.agent AI agents), load the most relevant skill: `trigger-authoring-tasks`, `trigger-chat-agent-advanced`, `trigger-cost-savings`, `trigger-getting-started`, `trigger-realtime-and-frontend`, `trigger-authoring-chat-agent`.
 <!-- TRIGGER.DEV SKILLS END -->
+
+## Trigger.dev deployment keys
+
+- `TRIGGER_SECRET_KEY` for Vercel Production must be the Trigger.dev production API key. It is different from the local development key in `.env.local`; never copy the development key into Production. Preview and local development can use a development key.

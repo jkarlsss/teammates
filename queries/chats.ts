@@ -17,6 +17,7 @@ export async function getChatById(chatId: string) {
       kind: chats.kind,
       name: chats.name,
       botId: bots.id,
+      sandboxId: bots.sandboxId,
       botName: bots.name,
       botAvatar: bots.avatar,
       botJob: bots.job,
@@ -38,6 +39,7 @@ export async function getChatById(chatId: string) {
     bot: row.botId && row.botName && row.botAvatar && row.botJob
       ? {
           id: row.botId,
+          sandboxId: row.sandboxId,
           name: row.botName,
           avatar: row.botAvatar,
           job: row.botJob,
