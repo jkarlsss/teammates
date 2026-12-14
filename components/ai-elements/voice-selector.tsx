@@ -80,9 +80,16 @@ export const VoiceSelector = ({
 
   const [open, setOpen] = useControllableState({
     defaultProp: defaultOpen,
-    onChange: onOpenChange,
     prop: openProp,
   });
+
+  const handleOpenChange: NonNullable<VoiceSelectorProps["onOpenChange"]> = (
+    nextOpen,
+    eventDetails
+  ) => {
+    setOpen(nextOpen);
+    onOpenChange?.(nextOpen, eventDetails);
+  };
 
   const voiceSelectorContext = useMemo(
     () => ({ open, setOpen, setValue, value }),
@@ -91,7 +98,7 @@ export const VoiceSelector = ({
 
   return (
     <VoiceSelectorContext.Provider value={voiceSelectorContext}>
-      <Dialog onOpenChange={setOpen} open={open} {...props}>
+      <Dialog onOpenChange={handleOpenChange} open={open} {...props}>
         {children}
       </Dialog>
     </VoiceSelectorContext.Provider>
