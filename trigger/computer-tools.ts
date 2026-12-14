@@ -3,6 +3,7 @@ import { tool } from "ai"
 import { eq } from "drizzle-orm"
 import { z } from "zod"
 
+import { getOrCreateBotSandbox } from "@/lib/daytona"
 import { db } from "@/lib/db"
 import { bots, chatMembers, chats } from "@/lib/db/schema"
 
@@ -19,19 +20,14 @@ async function getBotSandboxId(chatId: string): Promise<string> {
     .limit(1)
 
   if (!bot) throw new Error("This chat has no computer sandbox.")
-  if (bot.sandboxId) return bot.sandboxId
 
   const daytona = new Daytona()
   try {
-    const sandbox = await daytona.v2.create({
-      name: `bot-${bot.id}`,
-      idempotencyKey: `bot-${bot.id}`,
-      waitSeconds: 60,
-    })
-    await db
-      .update(bots)
-      .set({ sandboxId: sandbox.id })
-      .where(eq(bots.id, bot.id))
+    const sandbox = await getOrCreateBotSandbox(
+      daytona,
+      bot.id,
+      bot.sandboxId
+    )
     return sandbox.id
   } finally {
     await daytona.close()
