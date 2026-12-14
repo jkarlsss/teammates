@@ -2,10 +2,12 @@
 
 import { auth } from "@clerk/nextjs/server"
 import { and, eq, inArray } from "drizzle-orm"
+import { nanoid } from "nanoid"
 import { revalidatePath } from "next/cache"
 
 import { db } from "@/lib/db"
 import { bots, chatMembers, chats } from "@/lib/db/schema"
+import { createBotSandbox, deleteBotSandbox } from "@/lib/daytona"
 import { createBotSchema } from "@/lib/schemas/bot"
 
 export type CreateBotState = {
@@ -52,12 +54,19 @@ export async function createBot(
     }
   }
 
+  const botId = nanoid()
+  let sandboxId: string | undefined
+
   try {
+    sandboxId = await createBotSandbox(botId)
+
     await db.transaction(async (tx) => {
-      const [bot] = await tx
-        .insert(bots)
-        .values({ ...parsed.data, userId })
-        .returning({ id: bots.id })
+      await tx.insert(bots).values({
+        id: botId,
+        ...parsed.data,
+        userId,
+        sandboxId,
+      })
 
       const [chat] = await tx
         .insert(chats)
@@ -66,10 +75,41 @@ export async function createBot(
 
       await tx.insert(chatMembers).values({
         chatId: chat.id,
-        botId: bot.id,
+        botId,
       })
     })
   } catch (error) {
+    if (sandboxId) {
+      try {
+        await deleteBotSandbox(sandboxId)
+      } catch (cleanupError) {
+        console.error(
+          "Failed to clean up sandbox after bot creation error:",
+          cleanupError
+        )
+      }
+    }
+
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "statusCode" in error &&
+      error.statusCode === 401 &&
+      "code" in error &&
+      error.code === "UNAUTHORIZED"
+    ) {
+      const traceId = "traceId" in error ? error.traceId : undefined
+      console.error("Daytona rejected the configured API credentials.", {
+        traceId: typeof traceId === "string" ? traceId : undefined,
+      })
+
+      return {
+        success: false,
+        error:
+          "Daytona rejected its API key. Set DAYTONA_API_KEY to an active Daytona v2 project API key, then try again.",
+      }
+    }
+
     console.error("Failed to create bot:", error)
     return {
       success: false,
@@ -151,15 +191,24 @@ export async function deleteBot(botId: string): Promise<{
   }
 
   try {
+    const [ownedBot] = await db
+      .select({ id: bots.id, sandboxId: bots.sandboxId })
+      .from(bots)
+      .where(and(eq(bots.id, botId), eq(bots.userId, userId)))
+      .limit(1)
+
+    if (!ownedBot) {
+      return {
+        success: false,
+        error: "We couldn't delete this bot. Please try again.",
+      }
+    }
+
+    if (ownedBot.sandboxId) {
+      await deleteBotSandbox(ownedBot.sandboxId)
+    }
+
     const deleted = await db.transaction(async (tx) => {
-      const [ownedBot] = await tx
-        .select({ id: bots.id })
-        .from(bots)
-        .where(and(eq(bots.id, botId), eq(bots.userId, userId)))
-        .limit(1)
-
-      if (!ownedBot) return false
-
       const directChats = await tx
         .select({ id: chats.id })
         .from(chats)
