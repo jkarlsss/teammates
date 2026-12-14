@@ -19,7 +19,7 @@ export default async function Page({
   return (
     <main className="dark flex min-h-svh flex-col bg-background text-foreground">
       <ChatHeader bot={chat.bot} />
-      <ChatInterface />
+      <ChatInterface chatId={chat.id} />
     </main>
   )
 }

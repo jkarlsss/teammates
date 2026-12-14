@@ -1,10 +1,20 @@
 "use client"
 
 import { useChat } from "@ai-sdk/react"
-import { DefaultChatTransport } from "ai"
+import {
+  useLoadTranscript,
+  useTriggerChatTransport,
+} from "@trigger.dev/sdk/chat/react"
+import type { UIMessage } from "ai"
 import { AlertCircle } from "lucide-react"
 import { useState } from "react"
 
+import {
+  loadChatTranscript,
+  mintChatAccessToken,
+  startChatSession,
+} from "@/app/actions/chat"
+import type { teammatesChat } from "@/trigger/chat"
 import {
   Conversation,
   ConversationContent,
@@ -22,9 +32,45 @@ import {
   PromptInputTextarea,
 } from "@/components/ai-elements/prompt-input"
 
-export function ChatInterface() {
+export function ChatInterface({ chatId }: { chatId: string }) {
+  const transport = useTriggerChatTransport<typeof teammatesChat>({
+    task: "teammates-chat",
+    accessToken: ({ chatId: sessionChatId }) =>
+      mintChatAccessToken(sessionChatId),
+    startSession: ({ chatId: sessionChatId }) =>
+      startChatSession({ chatId: sessionChatId }),
+  })
+  const { messages: initialMessages, isLoading } = useLoadTranscript(
+    chatId,
+    loadChatTranscript,
+    { transport }
+  )
+
+  if (isLoading) return null
+
+  return (
+    <ChatConversation
+      chatId={chatId}
+      initialMessages={initialMessages}
+      transport={transport}
+    />
+  )
+}
+
+function ChatConversation({
+  chatId,
+  initialMessages,
+  transport,
+}: {
+  chatId: string
+  initialMessages: UIMessage[]
+  transport: ReturnType<typeof useTriggerChatTransport>
+}) {
   const { messages, sendMessage, status, error, stop } = useChat({
-    transport: new DefaultChatTransport({ api: "/api/chat" }),
+    id: chatId,
+    messages: initialMessages,
+    transport,
+    resume: initialMessages.length > 0,
   })
   const [input, setInput] = useState("")
 
