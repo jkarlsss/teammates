@@ -26,6 +26,7 @@ export function ChatAvatar({
       aria-hidden="true"
       width={32}
       height={32}
+      unoptimized
       className={cn("size-8", className)}
     />
   )

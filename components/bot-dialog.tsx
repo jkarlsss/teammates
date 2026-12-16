@@ -1,6 +1,7 @@
 "use client"
 
 import { startTransition, useActionState, useState, type FormEvent } from "react"
+import { useRouter } from "next/navigation"
 import { Plus, Shuffle, Trash2 } from "lucide-react"
 
 import {
@@ -86,6 +87,7 @@ export function BotDialog({
     instructions: string
   }
 } = {}) {
+  const router = useRouter()
   const [internalOpen, setInternalOpen] = useState(false)
   const open = controlledOpen ?? internalOpen
   const setOpen = (nextOpen: boolean) => {
@@ -205,6 +207,7 @@ export function BotDialog({
       toast.add({ title: "Bot deleted.", type: "success" })
       setDeleteConfirmOpen(false)
       startTransition(() => setOpen(false))
+      router.replace("/")
     } catch {
       toast.add({
         title: "We couldn't delete this bot. Please try again.",
@@ -378,8 +381,9 @@ export function BotDialog({
             <AlertDialogHeader>
               <AlertDialogTitle>Delete {bot.name}?</AlertDialogTitle>
               <AlertDialogDescription>
-                This permanently deletes this bot and its direct chat. This
-                action cannot be undone.
+                This permanently deletes this bot and its direct chat, and
+                removes it from any group chats. Empty group chats are deleted.
+                This action cannot be undone.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

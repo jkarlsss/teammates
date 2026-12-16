@@ -221,6 +221,18 @@ export async function deleteBot(botId: string): Promise<{
           )
         )
 
+      const groupChats = await tx
+        .select({ id: chats.id })
+        .from(chats)
+        .innerJoin(chatMembers, eq(chatMembers.chatId, chats.id))
+        .where(
+          and(
+            eq(chatMembers.botId, botId),
+            eq(chats.userId, userId),
+            eq(chats.kind, "group")
+          )
+        )
+
       if (directChats.length > 0) {
         await tx.delete(chats).where(
           and(
@@ -237,6 +249,24 @@ export async function deleteBot(botId: string): Promise<{
         .delete(bots)
         .where(and(eq(bots.id, botId), eq(bots.userId, userId)))
         .returning({ id: bots.id })
+
+      if (deletedBot) {
+        for (const groupChat of groupChats) {
+          const [remainingMember] = await tx
+            .select({ botId: chatMembers.botId })
+            .from(chatMembers)
+            .where(eq(chatMembers.chatId, groupChat.id))
+            .limit(1)
+
+          if (!remainingMember) {
+            await tx
+              .delete(chats)
+              .where(
+                and(eq(chats.id, groupChat.id), eq(chats.userId, userId))
+              )
+          }
+        }
+      }
 
       return Boolean(deletedBot)
     })

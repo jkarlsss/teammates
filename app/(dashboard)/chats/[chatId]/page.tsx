@@ -21,11 +21,24 @@ export default async function Page({
     <ChatPanelLayout
       chatId={chat.id}
       botId={chat.bot?.id ?? null}
-      botName={chat.bot?.name ?? "Sandbox"}
+      botName={
+        chat.kind === "group"
+          ? (chat.name ?? "Group chat")
+          : (chat.bot?.name ?? "Sandbox")
+      }
     >
       <main className="dark flex h-full min-h-0 flex-col overflow-hidden bg-background text-foreground">
-        <ChatHeader bot={chat.bot} />
-        <ChatInterface chatId={chat.id} />
+        <ChatHeader
+          bot={chat.bot}
+          kind={chat.kind}
+          name={chat.name}
+          members={chat.members}
+        />
+        <ChatInterface
+          chatId={chat.id}
+          kind={chat.kind}
+          members={chat.members}
+        />
       </main>
     </ChatPanelLayout>
   )

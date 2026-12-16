@@ -10,6 +10,9 @@
     "lint": "eslint",
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
+    "daytona:smoke": "tsx scripts/daytona-smoke-test.ts",
+    "daytona:browser:check": "tsx scripts/daytona-browser-smoke-test.ts",
+    "daytona:chat-routing:check": "tsx scripts/daytona-chat-routing-check.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio"

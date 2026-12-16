@@ -1,21 +1,19 @@
 import { AppSidebar } from "@/components/app-sidebar"
 import { SidebarChatList } from "@/components/sidebar-chat-list"
 import { SIDEBAR_COOKIE_NAME } from "@/lib/constants"
-import { getUserChats } from "@/queries/bots"
+import { getUserBots, getUserChats } from "@/queries/bots"
 import { cookies } from "next/headers"
-import {
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar"
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 
 export default async function DashboardLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const chats = await getUserChats()
+  const [chats, bots] = await Promise.all([getUserChats(), getUserBots()])
   const cookieStore = await cookies()
   const sidebarOpen = cookieStore.get(SIDEBAR_COOKIE_NAME)?.value !== "false"
+  const now = new Date()
 
   return (
     <SidebarProvider
@@ -24,10 +22,11 @@ export default async function DashboardLayout({
     >
       <AppSidebar
         chats={chats}
-        chatList={<SidebarChatList chats={chats} />}
+        bots={bots}
+        chatList={<SidebarChatList chats={chats} now={now} />}
       />
       <div className="relative flex w-full flex-1 flex-col">
-        <SidebarTrigger className="absolute left-2 top-2 md:hidden" />
+        <SidebarTrigger className="absolute top-2 left-2 md:hidden" />
         {children}
       </div>
     </SidebarProvider>

@@ -7,6 +7,8 @@ import { Suspense, useEffect, useState, type ReactNode } from "react"
 
 import { BotDialog } from "@/components/bot-dialog"
 import { ChatAvatar } from "@/components/chat-avatar"
+import { GroupChatAvatar } from "@/components/group-chat-avatar"
+import { GroupChatDialog } from "@/components/group-chat-dialog"
 import { Button } from "@/components/ui/button"
 import {
   Command,
@@ -20,6 +22,7 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
@@ -32,18 +35,21 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 import { Kbd, KbdGroup } from "@/components/ui/kbd"
-import type { getUserChats } from "@/queries/bots"
+import type { getUserBots, getUserChats } from "@/queries/bots"
 
 type UserChat = Awaited<ReturnType<typeof getUserChats>>[number]
 
 export function AppSidebar({
   chatList,
   chats,
+  bots,
 }: {
   chatList: ReactNode
   chats: UserChat[]
+  bots: Awaited<ReturnType<typeof getUserBots>>
 }) {
   const [botDialogOpen, setBotDialogOpen] = useState(false)
+  const [groupChatDialogOpen, setGroupChatDialogOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const router = useRouter()
   const { state } = useSidebar()
@@ -59,8 +65,6 @@ export function AppSidebar({
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [])
-
-  const directChats = chats.filter((chat) => chat.kind === "direct")
 
   return (
     <Sidebar collapsible="icon">
@@ -82,27 +86,34 @@ export function AppSidebar({
             align="end"
             className="w-[22.5rem] min-w-0 rounded-xl p-1"
           >
-            <DropdownMenuItem
-              className="h-11 gap-3 px-4 text-lg"
-              onClick={() => setBotDialogOpen(true)}
-            >
-              <Plus />
-              Create new bot
-            </DropdownMenuItem>
-            <DropdownMenuItem className="h-11 gap-3 px-4 text-lg">
-              <UsersRound />
-              Create group chat
-            </DropdownMenuItem>
+            <DropdownMenuGroup>
+              <DropdownMenuItem
+                className="h-11 gap-3 px-4 text-lg"
+                onClick={() => setBotDialogOpen(true)}
+              >
+                <Plus />
+                Create new bot
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className="h-11 gap-3 px-4 text-lg"
+                onClick={() => setGroupChatDialogOpen(true)}
+              >
+                <UsersRound />
+                Create group chat
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
         <Button
           variant="ghost"
-          className="h-12 w-full justify-start gap-3 rounded-lg border border-input bg-muted px-3 py-1 text-base font-normal text-muted-foreground transition-colors outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 group-data-[collapsible=icon]:size-12! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:text-sidebar-foreground group-data-[collapsible=icon]:hover:bg-transparent"
+          className="h-12 w-full justify-start gap-3 rounded-lg border border-input bg-muted px-3 py-1 text-base font-normal text-muted-foreground transition-colors outline-none group-data-[collapsible=icon]:size-12! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:text-sidebar-foreground hover:bg-muted group-data-[collapsible=icon]:hover:bg-transparent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           onClick={() => setSearchOpen(true)}
           aria-label="Search chats"
         >
           <Search />
-          <span className="flex-1 text-left group-data-[collapsible=icon]:hidden">Search</span>
+          <span className="flex-1 text-left group-data-[collapsible=icon]:hidden">
+            Search
+          </span>
           <KbdGroup className="group-data-[collapsible=icon]:hidden">
             <Kbd>⌘</Kbd>
             <Kbd>K</Kbd>
@@ -112,6 +123,11 @@ export function AppSidebar({
           open={botDialogOpen}
           onOpenChange={setBotDialogOpen}
           showTrigger={false}
+        />
+        <GroupChatDialog
+          bots={bots}
+          open={groupChatDialogOpen}
+          onOpenChange={setGroupChatDialogOpen}
         />
         <CommandDialog
           open={searchOpen}
@@ -124,8 +140,11 @@ export function AppSidebar({
             <CommandList>
               <CommandEmpty>No chats found.</CommandEmpty>
               <CommandGroup heading="Chats">
-                {directChats.map((chat) => {
-                  const name = chat.botName ?? chat.name ?? "New chat"
+                {chats.map((chat) => {
+                  const name =
+                    chat.kind === "group"
+                      ? (chat.name ?? "Group chat")
+                      : (chat.botName ?? chat.name ?? "New chat")
 
                   return (
                     <CommandItem
@@ -137,10 +156,17 @@ export function AppSidebar({
                       }}
                       className="h-auto gap-3 px-3 py-2"
                     >
-                      <ChatAvatar
-                        seed={chat.botAvatar ?? chat.id}
-                        className="size-10 shrink-0"
-                      />
+                      {chat.kind === "group" ? (
+                        <GroupChatAvatar
+                          members={chat.members}
+                          className="size-10"
+                        />
+                      ) : (
+                        <ChatAvatar
+                          seed={chat.botAvatar ?? chat.id}
+                          className="size-10 shrink-0"
+                        />
+                      )}
                       <span className="truncate font-medium">{name}</span>
                     </CommandItem>
                   )

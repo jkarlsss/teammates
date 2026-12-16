@@ -7,7 +7,7 @@ import {
 } from "@trigger.dev/sdk/chat/react"
 import type { ToolUIPart, UIMessage } from "ai"
 import Image from "next/image"
-import { AlertCircle } from "lucide-react"
+import { AlertCircle, Check, ChevronDown } from "lucide-react"
 import { useState } from "react"
 
 import {
@@ -24,9 +24,12 @@ import {
 } from "@/components/ai-elements/conversation"
 import {
   Message,
+  MessageAvatar,
   MessageContent,
   MessageResponse,
 } from "@/components/ai-elements/message"
+import { ChatAvatar } from "@/components/chat-avatar"
+import { Badge } from "@/components/ui/badge"
 import {
   Tool,
   ToolContent,
@@ -37,11 +40,23 @@ import {
 } from "@/components/ai-elements/tool"
 import {
   PromptInput,
+  PromptInputActionMenu,
+  PromptInputActionMenuContent,
+  PromptInputActionMenuItem,
+  PromptInputActionMenuTrigger,
   PromptInputSubmit,
   PromptInputTextarea,
 } from "@/components/ai-elements/prompt-input"
 
-export function ChatInterface({ chatId }: { chatId: string }) {
+export function ChatInterface({
+  chatId,
+  kind = "direct",
+  members = [],
+}: {
+  chatId: string
+  kind?: "direct" | "group"
+  members?: { id: string; name: string; avatar: string }[]
+}) {
   const transport = useTriggerChatTransport<typeof teammatesChat>({
     task: "teammates-chat",
     accessToken: ({ chatId: sessionChatId }) =>
@@ -60,6 +75,8 @@ export function ChatInterface({ chatId }: { chatId: string }) {
   return (
     <ChatConversation
       chatId={chatId}
+      kind={kind}
+      members={members}
       initialMessages={initialMessages}
       transport={transport}
     />
@@ -70,10 +87,14 @@ function ChatConversation({
   chatId,
   initialMessages,
   transport,
+  kind,
+  members,
 }: {
   chatId: string
   initialMessages: UIMessage[]
   transport: ReturnType<typeof useTriggerChatTransport>
+  kind: "direct" | "group"
+  members: { id: string; name: string; avatar: string }[]
 }) {
   const { messages, sendMessage, status, error, stop } = useChat({
     id: chatId,
@@ -82,6 +103,10 @@ function ChatConversation({
     resume: initialMessages.length > 0,
   })
   const [input, setInput] = useState("")
+  const [selectedBotId, setSelectedBotId] = useState(members[0]?.id ?? "")
+  const selectedBot =
+    members.find((member) => member.id === selectedBotId) ?? members[0]
+  let activeBotId = members[0]?.id
 
   return (
     <section className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col gap-4 overflow-hidden px-4 py-6">
@@ -93,79 +118,153 @@ function ChatConversation({
               description="Ask a question to get started."
             />
           ) : (
-            messages.map((message) => (
-              <Message from={message.role} key={message.id}>
-                <MessageContent>
-                  {message.parts.map((part, index) => {
-                    if (part.type === "text") {
-                      return (
-                        <MessageResponse key={`${message.id}-${index}`}>
-                          {part.text}
-                        </MessageResponse>
-                      )
-                    }
+            messages.map((message) => {
+              const metadata = message.metadata as
+                { botId?: unknown } | undefined
+              if (
+                message.role === "user" &&
+                typeof metadata?.botId === "string" &&
+                members.some((member) => member.id === metadata.botId)
+              ) {
+                activeBotId = metadata.botId
+              }
 
-                    if (!part.type.startsWith("tool-")) return null
+              const respondingBot =
+                members.find((member) => member.id === activeBotId) ??
+                members[0]
+              const addressedBotId =
+                message.role === "user" &&
+                typeof metadata?.botId === "string"
+                  ? metadata.botId
+                  : undefined
+              const addressedBot =
+                kind === "group"
+                  ? members.find((member) => member.id === addressedBotId)
+                  : undefined
+              const firstTextPartIndex = message.parts.findIndex(
+                (part) => part.type === "text"
+              )
+              const showBotAvatar = message.role === "assistant"
 
-                    const toolPart = part as ToolPart
-                    if (toolPart.type === "tool-viewScreen") return null
+              return (
+                <Message
+                  from={message.role}
+                  key={message.id}
+                  className={
+                    showBotAvatar ? "flex-row items-start gap-2" : undefined
+                  }
+                >
+                  {showBotAvatar && (
+                    <MessageAvatar aria-hidden="true">
+                      <ChatAvatar
+                        seed={respondingBot?.avatar ?? chatId}
+                        className="size-full"
+                      />
+                    </MessageAvatar>
+                  )}
+                  <MessageContent>
+                    {message.parts.map((part, index) => {
+                      if (part.type === "text") {
+                        const textResponse = (
+                          <MessageResponse
+                            key={`${message.id}-${index}`}
+                            className={
+                              addressedBot
+                                ? "w-auto min-w-0 flex-1 [&>p]:m-0 [&>p]:inline"
+                                : undefined
+                            }
+                          >
+                            {part.text}
+                          </MessageResponse>
+                        )
 
-                    const screenOutput =
-                      toolPart.type === "tool-showScreen" &&
-                      toolPart.state === "output-available" &&
-                      typeof toolPart.output === "object" &&
-                      toolPart.output !== null &&
-                      "screenshot" in toolPart.output
-                        ? toolPart.output.screenshot
-                        : null
-                    const header =
-                      toolPart.type === "dynamic-tool" ? (
-                        <ToolHeader
-                          type="dynamic-tool"
-                          toolName={toolPart.toolName}
-                          state={toolPart.state}
-                          title={getToolTitle(toolPart.type)}
-                        />
-                      ) : (
-                        <ToolHeader
-                          type={toolPart.type as ToolUIPart["type"]}
-                          state={toolPart.state}
-                          title={getToolTitle(toolPart.type)}
-                        />
-                      )
-
-                    return (
-                      <Tool
-                        key={`${message.id}-${index}`}
-                        defaultOpen={Boolean(screenOutput)}
-                      >
-                        {header}
-                        <ToolContent>
-                          <ToolInput input={toolPart.input} />
-                          {screenOutput ? (
-                            <div className="overflow-hidden rounded-md border bg-muted">
-                              <Image
-                                src={`data:image/png;base64,${screenOutput}`}
-                                alt="Screenshot of the sandbox screen"
-                                width={960}
-                                height={540}
-                                unoptimized
-                                className="h-auto max-h-[32rem] w-full object-contain"
-                              />
+                        if (addressedBot && index === firstTextPartIndex) {
+                          return (
+                            <div
+                              key={`${message.id}-${index}-addressed-bot`}
+                              className="flex max-w-full flex-wrap items-center gap-2"
+                            >
+                              <Badge
+                                variant="outline"
+                                className="h-6 shrink-0 gap-1.5 border-muted-foreground/20 bg-background/50 px-1.5 text-xs font-normal"
+                              >
+                                <ChatAvatar
+                                  seed={addressedBot.avatar}
+                                  className="size-4"
+                                />
+                                {addressedBot.name}
+                              </Badge>
+                              {textResponse}
                             </div>
-                          ) : (
-                            <ToolOutput
-                              output={toolPart.output}
-                              errorText={toolPart.errorText}
-                            />
-                          )}
-                        </ToolContent>
-                      </Tool>
-                    )
-                  })}
-                </MessageContent>
-              </Message>
-            ))
+                          )
+                        }
+
+                        return textResponse
+                      }
+
+                      if (!part.type.startsWith("tool-")) return null
+
+                      const toolPart = part as ToolPart
+                      if (toolPart.type === "tool-viewScreen") return null
+
+                      const screenOutput =
+                        (toolPart.type === "tool-showScreen" ||
+                          toolPart.type === "tool-captureFirefoxScreenshot") &&
+                        toolPart.state === "output-available" &&
+                        typeof toolPart.output === "object" &&
+                        toolPart.output !== null &&
+                        "screenshot" in toolPart.output
+                          ? toolPart.output.screenshot
+                          : null
+                      const header =
+                        toolPart.type === "dynamic-tool" ? (
+                          <ToolHeader
+                            type="dynamic-tool"
+                            toolName={toolPart.toolName}
+                            state={toolPart.state}
+                            title={getToolTitle(toolPart.type)}
+                          />
+                        ) : (
+                          <ToolHeader
+                            type={toolPart.type as ToolUIPart["type"]}
+                            state={toolPart.state}
+                            title={getToolTitle(toolPart.type)}
+                          />
+                        )
+
+                      return (
+                        <Tool
+                          key={`${message.id}-${index}-${screenOutput ? "screenshot" : "pending"}`}
+                          defaultOpen={Boolean(screenOutput)}
+                        >
+                          {header}
+                          <ToolContent>
+                            <ToolInput input={toolPart.input} />
+                            {screenOutput ? (
+                              <div className="overflow-hidden rounded-md border bg-muted">
+                                <Image
+                                  src={`data:image/png;base64,${screenOutput}`}
+                                  alt="Screenshot of the sandbox screen"
+                                  width={960}
+                                  height={540}
+                                  unoptimized
+                                  className="h-auto max-h-[32rem] w-full object-contain"
+                                />
+                              </div>
+                            ) : (
+                              <ToolOutput
+                                output={toolPart.output}
+                                errorText={toolPart.errorText}
+                              />
+                            )}
+                          </ToolContent>
+                        </Tool>
+                      )
+                    })}
+                  </MessageContent>
+                </Message>
+              )
+            })
           )}
         </ConversationContent>
         <ConversationScrollButton />
@@ -185,7 +284,14 @@ function ChatConversation({
           className="bg-background"
           onSubmit={async ({ text }) => {
             if (!text.trim() || status !== "ready") return
-            await sendMessage({ text })
+            const botMetadata =
+              kind === "group" && selectedBot
+                ? { botId: selectedBot.id }
+                : undefined
+            await sendMessage(
+              { text, metadata: botMetadata },
+              botMetadata ? { metadata: botMetadata } : undefined
+            )
             setInput("")
           }}
         >
@@ -195,7 +301,29 @@ function ChatConversation({
             placeholder="Message..."
             aria-label="Message"
           />
-          <div className="flex justify-end p-2 pt-0">
+          <div className="flex items-center justify-between p-2 pt-0">
+            {kind === "group" && selectedBot && (
+              <PromptInputActionMenu>
+                <PromptInputActionMenuTrigger
+                  variant="ghost"
+                  className="h-8 gap-2 px-2"
+                >
+                  <span className="truncate">{selectedBot.name}</span>
+                  <ChevronDown />
+                </PromptInputActionMenuTrigger>
+                <PromptInputActionMenuContent>
+                  {members.map((member) => (
+                    <PromptInputActionMenuItem
+                      key={member.id}
+                      onClick={() => setSelectedBotId(member.id)}
+                    >
+                      <span className="flex-1">{member.name}</span>
+                      {selectedBot.id === member.id && <Check />}
+                    </PromptInputActionMenuItem>
+                  ))}
+                </PromptInputActionMenuContent>
+              </PromptInputActionMenu>
+            )}
             <PromptInputSubmit
               status={status}
               onStop={stop}
@@ -220,6 +348,7 @@ function getToolTitle(type: ToolPart["type"]): string {
     "tool-keyboardType": "Type text",
     "tool-keyboardPress": "Press key",
     "tool-showScreen": "Screen shown",
+    "tool-captureFirefoxScreenshot": "Webpage screenshot",
   }
 
   return titles[type] ?? type.replace(/^tool-/, "")

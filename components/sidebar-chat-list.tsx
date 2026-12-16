@@ -2,9 +2,10 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { formatDistanceToNowStrict } from "date-fns"
+import { formatDistanceStrict } from "date-fns"
 
 import { ChatAvatar } from "@/components/chat-avatar"
+import { GroupChatAvatar } from "@/components/group-chat-avatar"
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -16,7 +17,13 @@ import type { getUserChats } from "@/queries/bots"
 
 type UserChat = Awaited<ReturnType<typeof getUserChats>>[number]
 
-export function SidebarChatList({ chats }: { chats: UserChat[] }) {
+export function SidebarChatList({
+  chats,
+  now,
+}: {
+  chats: UserChat[]
+  now: Date
+}) {
   const pathname = usePathname()
 
   return (
@@ -43,18 +50,30 @@ export function SidebarChatList({ chats }: { chats: UserChat[] }) {
                   size="lg"
                   className="h-auto gap-3 px-3 py-1 group-data-[collapsible=icon]:size-12! group-data-[collapsible=icon]:p-1!"
                 >
-                  <ChatAvatar
-                    seed={chat.botAvatar ?? chat.id}
-                    className="size-10 shrink-0"
-                  />
+                  {chat.kind === "group" ? (
+                    <GroupChatAvatar
+                      members={chat.members}
+                      className="size-10"
+                    />
+                  ) : (
+                    <ChatAvatar
+                      seed={chat.botAvatar ?? chat.id}
+                      className="size-10 shrink-0"
+                    />
+                  )}
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="flex min-w-0 items-center justify-between gap-2">
                       <span className="truncate font-medium">
-                        {chat.botName ?? chat.name ?? "New chat"}
+                        {chat.kind === "group"
+                          ? (chat.name ?? "Group chat")
+                          : (chat.botName ?? chat.name ?? "New chat")}
                       </span>
-                      <span className="shrink-0 text-xs text-muted-foreground">
-                        {formatDistanceToNowStrict(chat.lastMessageAt)}
-                      </span>
+                      <time
+                        dateTime={chat.lastMessageAt.toISOString()}
+                        className="shrink-0 text-xs text-muted-foreground"
+                      >
+                        {formatDistanceStrict(chat.lastMessageAt, now)}
+                      </time>
                     </span>
                     {chat.lastMessagePreview && (
                       <span className="truncate text-muted-foreground">

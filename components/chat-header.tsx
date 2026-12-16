@@ -5,11 +5,15 @@ import { Monitor } from "lucide-react"
 
 import { BotDialog } from "@/components/bot-dialog"
 import { ChatAvatar } from "@/components/chat-avatar"
+import { GroupChatAvatar } from "@/components/group-chat-avatar"
 import { useChatPanel } from "@/components/chat-panel-layout"
 import { Button } from "@/components/ui/button"
 
 export function ChatHeader({
   bot,
+  kind = "direct",
+  name,
+  members = [],
 }: {
   bot: {
     id: string
@@ -18,6 +22,9 @@ export function ChatHeader({
     job: string
     instructions: string
   } | null
+  kind?: "direct" | "group"
+  name?: string | null
+  members?: { id: string; name: string; avatar: string }[]
 }) {
   const [editOpen, setEditOpen] = useState(false)
   const { togglePanel, isPanelOpen } = useChatPanel()
@@ -25,7 +32,14 @@ export function ChatHeader({
   return (
     <header className="flex h-16 w-full shrink-0 items-center justify-between border-b-[0.25px] border-white/30 bg-black px-5 text-white">
       <div className="flex min-w-0 items-center gap-2">
-        {bot ? (
+        {kind === "group" ? (
+          <div className="flex min-w-0 items-center gap-2 px-1.5">
+            <GroupChatAvatar members={members} className="size-7" />
+            <h1 className="truncate text-lg font-semibold">
+              {name ?? "Group chat"}
+            </h1>
+          </div>
+        ) : bot ? (
           <>
             <h1 className="min-w-0 truncate text-lg font-semibold">
               <Button

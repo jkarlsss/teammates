@@ -4,7 +4,7 @@ import { auth } from "@clerk/nextjs/server"
 import { Daytona } from "@daytona/sdk"
 import { notFound } from "next/navigation"
 
-import { getOrCreateBotSandbox } from "@/lib/daytona"
+import { ensureBotDesktopReady, getOrCreateBotSandbox } from "@/lib/daytona"
 import { getChatById } from "@/queries/chats"
 
 export async function getChatVncConnection(chatId: string) {
@@ -19,13 +19,9 @@ export async function getChatVncConnection(chatId: string) {
   const daytona = new Daytona()
 
   try {
-    const sandbox = await getOrCreateBotSandbox(
-      daytona,
-      bot.id,
-      bot.sandboxId
-    )
+    const sandbox = await getOrCreateBotSandbox(daytona, bot.id, bot.sandboxId)
 
-    await sandbox.computerUse.start()
+    await ensureBotDesktopReady(sandbox)
 
     const token = await sandbox.createAccessToken({
       operations: ["desktop"],

@@ -1,5 +1,6 @@
 import { ClerkProvider } from "@clerk/nextjs"
 import { Geist, Geist_Mono } from "next/font/google"
+import Script from "next/script"
 
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
@@ -31,6 +32,9 @@ export default function RootLayout({
       )}
     >
       <body>
+        <Script id="theme-init" strategy="beforeInteractive">
+          {`(()=>{try{const t=localStorage.getItem("theme");const dark=t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",dark);document.documentElement.style.colorScheme=dark?"dark":"light"}catch{}})()`}
+        </Script>
         <ClerkProvider>
           <ThemeProvider>
             <Toaster>
