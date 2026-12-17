@@ -25,11 +25,7 @@ export async function createBot(
   _previousState: CreateBotState,
   formData: FormData
 ): Promise<CreateBotState> {
-  const { userId } = await auth()
-
-  if (!userId) {
-    throw new Error("Unauthorized")
-  }
+  const { userId } = await auth.protect()
 
   if (!(await hasPaidPlan())) {
     return { success: false, upgradeRequired: true }

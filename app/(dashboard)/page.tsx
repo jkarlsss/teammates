@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import { auth } from "@clerk/nextjs/server"
 import { connection } from "next/server"
 
 import { BotDialog } from "@/components/bot-dialog"
@@ -12,6 +13,7 @@ import {
 } from "@/components/ui/empty"
 
 export default async function Page() {
+  await auth.protect()
   await connection()
   const avatarSeed = randomUUID()
 
