@@ -163,7 +163,7 @@ export function GroupChatEditDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent className="dark gap-0 p-0 sm:max-w-lg">
+        <DialogContent className="gap-0 p-0 sm:max-w-lg">
           <form action={formAction} onSubmit={handleSubmit}>
             <DialogHeader className="gap-1 px-4 pt-4 pb-3">
               <DialogTitle>Edit group chat</DialogTitle>

@@ -18,7 +18,7 @@ export default async function Page() {
   const avatarSeed = randomUUID()
 
   return (
-    <main className="dark min-h-svh bg-background text-foreground">
+    <main className="min-h-svh bg-background text-foreground">
       <Empty className="min-h-svh gap-4 rounded-none border-0 p-6">
         <EmptyHeader className="max-w-md">
           <ChatAvatar seed={avatarSeed} />

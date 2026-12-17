@@ -12,6 +12,16 @@ type ThemeContextValue = {
 
 const ThemeContext = React.createContext<ThemeContextValue | null>(null)
 
+function useTheme() {
+  const context = React.useContext(ThemeContext)
+
+  if (!context) {
+    throw new Error("useTheme must be used within ThemeProvider.")
+  }
+
+  return context
+}
+
 function getInitialTheme(): Theme {
   if (typeof window === "undefined") return "system"
 
@@ -128,4 +138,4 @@ function ThemeHotkey() {
   return null
 }
 
-export { ThemeProvider }
+export { ThemeProvider, useTheme }

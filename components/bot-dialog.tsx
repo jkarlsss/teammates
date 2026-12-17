@@ -230,7 +230,7 @@ export function BotDialog({
           Create a new bot
         </DialogTrigger>
       )}
-      <DialogContent className="dark gap-0 p-0 sm:max-w-lg">
+      <DialogContent className="gap-0 p-0 sm:max-w-lg">
         <form action={formAction} onSubmit={handleSubmit}>
           <DialogHeader className="gap-1 px-4 pt-4 pb-3">
             <DialogTitle>{bot ? `Edit ${bot.name}` : "New bot"}</DialogTitle>

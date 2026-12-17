@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Monitor } from "lucide-react"
+import { Monitor, Moon, Sun } from "lucide-react"
 
 import { BotDialog } from "@/components/bot-dialog"
 import { ChatAvatar } from "@/components/chat-avatar"
@@ -9,6 +9,7 @@ import { GroupChatAvatar } from "@/components/group-chat-avatar"
 import { GroupChatEditDialog } from "@/components/group-chat-edit-dialog"
 import { useChatPanel } from "@/components/chat-panel-layout"
 import { Button } from "@/components/ui/button"
+import { useTheme } from "@/components/theme-provider"
 
 export function ChatHeader({
   bot,
@@ -33,9 +34,10 @@ export function ChatHeader({
 }) {
   const [editOpen, setEditOpen] = useState(false)
   const { togglePanel, isPanelOpen } = useChatPanel()
+  const { resolvedTheme, setTheme } = useTheme()
 
   return (
-    <header className="flex h-16 w-full shrink-0 items-center justify-between border-b-[0.25px] border-white/30 bg-black px-5 text-white">
+    <header className="flex h-16 w-full shrink-0 items-center justify-between border-b border-border bg-background px-5 text-foreground">
       <div className="flex min-w-0 items-center gap-2">
         {kind === "group" ? (
           <>
@@ -43,7 +45,7 @@ export function ChatHeader({
               <Button
                 type="button"
                 variant="ghost"
-                className="h-auto max-w-full gap-2 px-1.5 py-1 text-inherit hover:bg-white/10 hover:text-white"
+                className="h-auto max-w-full gap-2 px-1.5 py-1 text-inherit hover:bg-muted hover:text-foreground"
                 aria-label={`Edit ${name ?? "group chat"}`}
                 onClick={() => setEditOpen(true)}
               >
@@ -69,7 +71,7 @@ export function ChatHeader({
               <Button
                 type="button"
                 variant="ghost"
-                className="h-auto max-w-full gap-2 px-1.5 py-1 text-inherit hover:bg-white/10 hover:text-white"
+                className="h-auto max-w-full gap-2 px-1.5 py-1 text-inherit hover:bg-muted hover:text-foreground"
                 aria-label={`Edit ${bot.name}`}
                 onClick={() => setEditOpen(true)}
               >
@@ -89,17 +91,35 @@ export function ChatHeader({
         )}
       </div>
 
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Desktop view"
-        aria-pressed={isPanelOpen}
-        className="hidden text-white hover:bg-white/10 hover:text-white md:inline-flex"
-        onClick={togglePanel}
-      >
-        <Monitor />
-      </Button>
+      <div className="flex items-center gap-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Dark mode"
+          aria-pressed={resolvedTheme === "dark"}
+          title={`Switch to ${resolvedTheme === "dark" ? "light" : "dark"} mode`}
+          className="text-foreground hover:bg-muted hover:text-foreground"
+          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+        >
+          {resolvedTheme === "dark" ? (
+            <Sun aria-hidden="true" />
+          ) : (
+            <Moon aria-hidden="true" />
+          )}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Desktop view"
+          aria-pressed={isPanelOpen}
+          className="hidden text-foreground hover:bg-muted hover:text-foreground md:inline-flex"
+          onClick={togglePanel}
+        >
+          <Monitor />
+        </Button>
+      </div>
     </header>
   )
 }
