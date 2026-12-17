@@ -6,6 +6,11 @@ import { eq } from "drizzle-orm"
 
 import { db } from "@/lib/db"
 import { bots } from "@/lib/db/schema"
+import {
+  BOT_MEMORY_PATH,
+  MAX_BOT_MEMORY_BYTES,
+  MAX_BOT_MEMORY_CHARS,
+} from "@/lib/bot-memory"
 
 type DaytonaSandbox = Awaited<ReturnType<Daytona["v2"]["get"]>>
 
@@ -22,6 +27,33 @@ function isDaytonaNotFound(error: unknown): boolean {
     "statusCode" in error &&
     error.statusCode === 404
   )
+}
+
+async function ensureBotMemoryFile(sandbox: DaytonaSandbox): Promise<void> {
+  try {
+    await sandbox.fs.stat(BOT_MEMORY_PATH)
+  } catch (error) {
+    if (!isDaytonaNotFound(error)) throw error
+    await sandbox.fs.writeText(BOT_MEMORY_PATH, "")
+  }
+}
+
+export async function readBotMemory(
+  botId: string,
+  sandboxId: string | null
+): Promise<string> {
+  const daytona = new Daytona()
+
+  try {
+    const sandbox = await getOrCreateBotSandbox(daytona, botId, sandboxId)
+    const memory = await sandbox.fs.readText(BOT_MEMORY_PATH, {
+      maxResponseBytes: MAX_BOT_MEMORY_BYTES,
+    })
+
+    return memory.slice(0, MAX_BOT_MEMORY_CHARS)
+  } finally {
+    await daytona.close()
+  }
 }
 
 function isTerminalSandboxState(state: DaytonaSandbox["state"]): boolean {
@@ -84,6 +116,7 @@ export async function getOrCreateBotSandbox(
 
     try {
       await sandbox.wait({ until: "started", timeoutSeconds: 60 })
+      await sandbox.fs.writeText(BOT_MEMORY_PATH, "")
 
       const [updatedBot] = await db
         .update(bots)
@@ -105,14 +138,17 @@ export async function getOrCreateBotSandbox(
     }
   }
 
+  await ensureBotMemoryFile(sandbox)
+
   return sandbox
 }
 
 export async function createBotSandbox(botId: string): Promise<string> {
   const daytona = new Daytona()
+  let sandbox: DaytonaSandbox | undefined
 
   try {
-    const sandbox = await daytona.v2.create({
+    sandbox = await daytona.v2.create({
       name: `bot-${botId}`,
       idempotencyKey: `bot-${botId}`,
       persistent: true,
@@ -120,7 +156,19 @@ export async function createBotSandbox(botId: string): Promise<string> {
       waitSeconds: 0,
     })
 
+    await sandbox.wait({ until: "started", timeoutSeconds: 60 })
+    await sandbox.fs.writeText(BOT_MEMORY_PATH, "")
+
     return sandbox.id
+  } catch (error) {
+    if (sandbox) {
+      try {
+        await daytona.v2.delete(sandbox.id)
+      } catch (cleanupError) {
+        console.error("Failed to clean up a bot sandbox:", cleanupError)
+      }
+    }
+    throw error
   } finally {
     await daytona.close()
   }

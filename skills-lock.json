@@ -182,6 +182,13 @@
       "source": "vercel-labs/agent-skills",
       "sourceType": "github"
     },
+    "grill-me": {
+      "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3",
+      "computedHash": "ab1acb9fbd9eaee03da254abb8a8de228d1e7a07475fe959da4a5eefa34ea4b9",
+      "skillPath": "skills/productivity/grill-me/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
     "migrate-ai-sdk-v6-to-v7": {
       "commit": "2c6308e770ace7cbce9d83e953e123571b5119ba",
       "computedHash": "1b2e1de680feb538876987eaa8bbbb137c697a6eb841e38f8bd0d6a7dd5b19d3",

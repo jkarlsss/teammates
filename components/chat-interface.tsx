@@ -243,7 +243,7 @@ function ChatConversation({
                             {screenOutput ? (
                               <div className="overflow-hidden rounded-md border bg-muted">
                                 <Image
-                                  src={`data:image/png;base64,${screenOutput}`}
+                                  src={`data:image/jpeg;base64,${screenOutput}`}
                                   alt="Screenshot of the sandbox screen"
                                   width={960}
                                   height={540}
@@ -338,6 +338,8 @@ function ChatConversation({
 
 function getToolTitle(type: ToolPart["type"]): string {
   const titles: Record<string, string> = {
+    "tool-openFirefox": "Open Firefox",
+    "tool-captureFirefoxScreenshot": "Webpage screenshot",
     "tool-bash": "Run command",
     "tool-readFile": "Read file",
     "tool-writeFile": "Write file",
@@ -348,7 +350,6 @@ function getToolTitle(type: ToolPart["type"]): string {
     "tool-keyboardType": "Type text",
     "tool-keyboardPress": "Press key",
     "tool-showScreen": "Screen shown",
-    "tool-captureFirefoxScreenshot": "Webpage screenshot",
   }
 
   return titles[type] ?? type.replace(/^tool-/, "")

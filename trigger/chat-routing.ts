@@ -9,6 +9,31 @@ export type BrowserToolName =
 export type BrowserStepPolicy =
   | { toolName: BrowserToolName }
   | { activeTools: [] }
+  | { disableTool: "openFirefox" }
+
+export const MAX_CHAT_STEPS = 12
+
+export function isFinalChatStep(stepNumber: number): boolean {
+  return stepNumber >= MAX_CHAT_STEPS - 1
+}
+
+export function resolveGroupChatId(
+  chatId: string,
+  requestedGroupChatId?: string
+): string {
+  if (!requestedGroupChatId || requestedGroupChatId === chatId) return chatId
+
+  const handoffPrefix = `handoff-${requestedGroupChatId}-`
+  const handoffId = chatId.startsWith(handoffPrefix)
+    ? chatId.slice(handoffPrefix.length)
+    : ""
+
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    handoffId
+  )
+    ? requestedGroupChatId
+    : chatId
+}
 
 export function getBrowserStepPolicy(
   stepNumber: number,
@@ -16,13 +41,43 @@ export function getBrowserStepPolicy(
   steps: BrowserStep[] = []
 ): BrowserStepPolicy | undefined {
   const text = getLastUserMessageText(messages)
-  if (!text || !shouldUseBrowser(text)) return undefined
+  if (!text) return undefined
+
+  const browserLaunchSucceeded = steps.some((step) =>
+    step.toolResults?.some(
+      ({ toolName, output }) =>
+        toolName === "openFirefox" &&
+        typeof output === "object" &&
+        output !== null &&
+        "success" in output &&
+        output.success === true
+    )
+  )
+
+  if (stepNumber >= 1 && browserLaunchSucceeded) {
+    return { disableTool: "openFirefox" }
+  }
+
+  if (!shouldUseBrowser(text)) return undefined
 
   if (stepNumber === 0) {
+    if (
+      requestsWebpageScreenshot(text) &&
+      !hasExplicitScreenshotTarget(text)
+    ) {
+      return { activeTools: [] }
+    }
+
+    if (!requestsScreenshot(text) && !hasExplicitBrowserTarget(text)) {
+      return { activeTools: [] }
+    }
+
     return {
-      toolName: requestsScreenshot(text)
+      toolName: requestsWebpageScreenshot(text)
         ? "captureFirefoxScreenshot"
-        : "openFirefox",
+        : requestsScreenshot(text)
+          ? "showScreen"
+          : "openFirefox",
     }
   }
 
@@ -67,14 +122,51 @@ function getLastUserMessageText(messages: ChatMessage[]): string {
 
 function shouldUseBrowser(text: string): boolean {
   return (
-    /\b(?:browser|firefox|youtube|website|web page|webpage)\b|\bsearch\b.{0,40}\b(?:web|online|internet)\b/i.test(
-      text
-    ) || requestsScreenshot(text)
+    (/\b(?:open|launch|visit|go to|navigate|browse|search)\b/i.test(text) &&
+      (/\b(?:browser|firefox|google|web|youtube|website|web page|webpage|online|internet)\b/i.test(
+        text
+      ) ||
+        hasWebAddress(text))) ||
+    requestsScreenshot(text)
   )
 }
 
 function requestsScreenshot(text: string): boolean {
   return /\b(?:screenshots?|screen\s*shots?|capture\s+(?:the\s+)?screen|take\s+(?:a\s+)?screenshot|send\s+(?:me\s+)?(?:the\s+)?screenshot)\b/i.test(
+    text
+  )
+}
+
+function requestsWebpageScreenshot(text: string): boolean {
+  return (
+    requestsScreenshot(text) &&
+    (/\b(?:webpage|website|web\s+page|site|url|youtube|browser|firefox|google|wikipedia|github)\b/i.test(
+      text
+    ) ||
+      hasWebAddress(text))
+  )
+}
+
+function hasExplicitScreenshotTarget(text: string): boolean {
+  return hasWebAddress(text) || /\b(?:google|youtube|wikipedia|github)\b/i.test(text)
+}
+
+function hasExplicitBrowserTarget(text: string): boolean {
+  if (/\bsearch\b/i.test(text)) {
+    return (
+      hasWebAddress(text) ||
+      /\bsearch\b.{0,60}\b(?:for|about)\b.{1,120}/i.test(text)
+    )
+  }
+
+  return (
+    hasWebAddress(text) ||
+    /\b(?:google|youtube|wikipedia|github)\b/i.test(text)
+  )
+}
+
+function hasWebAddress(text: string): boolean {
+  return /https?:\/\/|file:\/\/\/|www\.|\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z]{2,}\b/i.test(
     text
   )
 }

@@ -1,4 +1,5 @@
 import type { Daytona } from "@daytona/sdk"
+import { posix } from "node:path"
 
 type DaytonaSandbox = Awaited<ReturnType<Daytona["v2"]["get"]>>
 
@@ -16,6 +17,25 @@ export type FirefoxExecutableResult =
 export type FirefoxWebDriverResult =
   | { success: true }
   | { success: false; error: string; details: string }
+
+const BOT_WORKSPACE_PATH = "/home/daytona/workspace/"
+
+export function isFirefoxScreenshotTarget(value: string): boolean {
+  try {
+    const url = new URL(value)
+    if (url.protocol === "http:" || url.protocol === "https:") return true
+
+    return (
+      url.protocol === "file:" &&
+      url.hostname === "" &&
+      posix
+        .resolve(decodeURIComponent(url.pathname))
+        .startsWith(`${posix.resolve(BOT_WORKSPACE_PATH)}/`)
+    )
+  } catch {
+    return false
+  }
+}
 
 export async function getDaytonaDisplay(sandbox: DaytonaSandbox): Promise<string> {
   const result = await sandbox.process.run(DAYTONA_DISPLAY_LOOKUP, {
@@ -35,12 +55,21 @@ export async function getDaytonaDisplay(sandbox: DaytonaSandbox): Promise<string
 export function createFirefoxScreenshotScript(): string {
   return [
     "import sys",
-    "from urllib.parse import urlparse",
+    "from pathlib import Path",
+    "from urllib.parse import unquote, urlparse",
+    "from PIL import Image",
     "from selenium import webdriver",
     "from selenium.webdriver.firefox.options import Options",
     "from selenium.webdriver.support.ui import WebDriverWait",
     "",
     "url, output_path = sys.argv[1:3]",
+    "raw_path = output_path + '.png'",
+    "parsed_url = urlparse(url)",
+    "if parsed_url.scheme == 'file':",
+    "    workspace = Path('/home/daytona/workspace').resolve(strict=True)",
+    "    target = Path(unquote(parsed_url.path)).resolve(strict=True)",
+    "    if workspace not in target.parents or not target.is_file():",
+    "        raise ValueError('File screenshots are limited to files inside the bot workspace.')",
     "options = Options()",
     "options.add_argument('-headless')",
     "driver = webdriver.Firefox(options=options)",
@@ -50,16 +79,29 @@ export function createFirefoxScreenshotScript(): string {
     "    WebDriverWait(driver, 25).until(",
     "        lambda browser: browser.execute_script('return document.readyState') == 'complete'",
     "    )",
-    "    if urlparse(url).hostname in ('youtube.com', 'www.youtube.com', 'm.youtube.com'):",
+    "    if parsed_url.hostname in ('youtube.com', 'www.youtube.com', 'm.youtube.com'):",
     "        WebDriverWait(driver, 25).until(",
     "            lambda browser: browser.find_elements('css selector', 'ytd-video-renderer')",
     "        )",
     "    else:",
     "        import time",
     "        time.sleep(2)",
-    "    driver.save_screenshot(output_path)",
+    "    driver.save_screenshot(raw_path)",
     "finally:",
     "    driver.quit()",
+    "with Image.open(raw_path) as source:",
+    "    image = source.convert('RGB')",
+    "for scale in (1.0, 0.8, 0.65, 0.5, 0.35):",
+    "    dimensions = (max(1, round(image.width * scale)), max(1, round(image.height * scale)))",
+    "    resized = image.resize(dimensions, Image.Resampling.LANCZOS)",
+    "    for quality in (75, 60, 45, 30):",
+    "        resized.save(output_path, format='JPEG', quality=quality, optimize=True, progressive=True)",
+    "        if Path(output_path).stat().st_size <= 700000:",
+    "            break",
+    "    if Path(output_path).stat().st_size <= 700000:",
+    "        break",
+    "Path(raw_path).unlink(missing_ok=True)",
+    "image.close()",
     "",
   ].join("\n")
 }
@@ -140,7 +182,7 @@ export async function ensureFirefoxWebDriver(
 ): Promise<FirefoxWebDriverResult> {
   try {
     const check = await sandbox.process.run(
-      `${FIREFOX_AUTOMATION_PYTHON} -c 'import selenium'`,
+      `${FIREFOX_AUTOMATION_PYTHON} -c 'import selenium; import PIL'`,
       { timeoutSeconds: 10 }
     )
     if (check.exitCode === 0) return { success: true }
@@ -150,7 +192,7 @@ export async function ensureFirefoxWebDriver(
 
   try {
     const install = await sandbox.process.run(
-      `apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python3-venv && /usr/bin/python3 -m venv /tmp/teammates-firefox-venv && ${FIREFOX_AUTOMATION_PYTHON} -m pip install --no-cache-dir selenium`,
+      `apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y python3-venv && /usr/bin/python3 -m venv /tmp/teammates-firefox-venv && ${FIREFOX_AUTOMATION_PYTHON} -m pip install --no-cache-dir selenium pillow`,
       { timeoutSeconds: 420, executionTimeoutSeconds: 420 }
     )
     if (install.exitCode !== 0) {
@@ -170,7 +212,7 @@ export async function ensureFirefoxWebDriver(
 
   try {
     const check = await sandbox.process.run(
-      `${FIREFOX_AUTOMATION_PYTHON} -c 'import selenium'`,
+      `${FIREFOX_AUTOMATION_PYTHON} -c 'import selenium; import PIL'`,
       { timeoutSeconds: 10 }
     )
     if (check.exitCode === 0) return { success: true }

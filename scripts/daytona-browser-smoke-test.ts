@@ -71,7 +71,7 @@ try {
   }
   await visibleFirefox.kill()
 
-  const sandboxScreenshotPath = "/tmp/daytona-firefox-smoke.png"
+  const sandboxScreenshotPath = "/tmp/daytona-firefox-smoke.jpg"
   const sandboxScriptPath = "/tmp/daytona-firefox-smoke.py"
   await sandbox.fs.writeText(
     sandboxScriptPath,
@@ -93,7 +93,7 @@ try {
     throw new Error(`Firefox capture failed (exit ${capture.exitCode}):\n${capture.output}`)
   }
 
-  const screenshotPath = join(tmpdir(), "daytona-firefox-diagnostic.png")
+  const screenshotPath = join(tmpdir(), "daytona-firefox-diagnostic.jpg")
   await sandbox.fs.downloadFile(sandboxScreenshotPath, screenshotPath)
   const screenshotSize = (await stat(screenshotPath)).size
   if (screenshotSize === 0) throw new Error("Firefox screenshot file was empty.")
@@ -104,7 +104,7 @@ try {
   try {
     if (sandbox) {
       await sandbox.fs.remove("/tmp/daytona-firefox-smoke.py").catch(() => {})
-      await sandbox.fs.remove("/tmp/daytona-firefox-smoke.png").catch(() => {})
+      await sandbox.fs.remove("/tmp/daytona-firefox-smoke.jpg").catch(() => {})
       await daytona.v2.delete(sandbox.id)
       console.log("Diagnostic sandbox deleted.")
     }
