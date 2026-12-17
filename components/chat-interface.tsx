@@ -9,6 +9,7 @@ import type { ToolUIPart, UIMessage } from "ai"
 import Image from "next/image"
 import { AlertCircle, Check, ChevronDown } from "lucide-react"
 import { useEffect, useState } from "react"
+import { useReducedMotion } from "motion/react"
 
 import {
   canUseChat,
@@ -30,6 +31,7 @@ import {
   MessageResponse,
 } from "@/components/ai-elements/message"
 import { ChatAvatar } from "@/components/chat-avatar"
+import { Shimmer } from "@/components/ai-elements/shimmer"
 import { usePlanUpgradeToast } from "@/components/plan-upgrade-toast"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -99,6 +101,55 @@ export function ChatInterface({
       transport={transport}
       hasPaidAccess={hasPaidAccess}
     />
+  )
+}
+
+const thinkingStatuses = [
+  "Thinking",
+  "Reasoning",
+  "Planning",
+  "Analyzing",
+  "Considering",
+  "Processing",
+  "Composing",
+  "Preparing",
+  "Reviewing",
+  "Formulating",
+  "Responding",
+]
+
+function ThinkingIndicator() {
+  const [statusIndex, setStatusIndex] = useState(0)
+  const prefersReducedMotion = useReducedMotion()
+  const status = thinkingStatuses[statusIndex]
+
+  useEffect(() => {
+    if (prefersReducedMotion) return
+
+    const interval = window.setInterval(() => {
+      setStatusIndex((index) => (index + 1) % thinkingStatuses.length)
+    }, 1800)
+
+    return () => window.clearInterval(interval)
+  }, [prefersReducedMotion])
+
+  return (
+    <span role="status" aria-label="Thinking" className="thinking-status">
+      <span aria-hidden="true">
+        {prefersReducedMotion ? (
+          status
+        ) : (
+          <Shimmer as="span" duration={1.5}>
+            {status}
+          </Shimmer>
+        )}
+      </span>
+      <span className="thinking-dots" aria-hidden="true">
+        <span>.</span>
+        <span>.</span>
+        <span>.</span>
+      </span>
+    </span>
   )
 }
 
@@ -226,25 +277,26 @@ function ChatConversation({
                   from={message.role}
                   key={message.id}
                   className={
-                    showBotAvatar ? "flex-row items-start gap-2" : undefined
+                    showBotAvatar
+                      ? `flex-row gap-2 ${showThinkingIndicator ? "items-center" : "items-start"}`
+                      : undefined
                   }
                 >
                   {showBotAvatar && (
-                    <MessageAvatar aria-hidden="true">
+                    <MessageAvatar
+                      aria-hidden="true"
+                      className={showThinkingIndicator ? "mt-0" : undefined}
+                    >
                       <ChatAvatar
                         seed={respondingBot?.avatar ?? chatId}
+                        animated={showThinkingIndicator}
                         className="size-full"
                       />
                     </MessageAvatar>
                   )}
                   <MessageContent>
                     {showThinkingIndicator ? (
-                      <span
-                        role="status"
-                        className="shimmer motion-reduce:shimmer-none"
-                      >
-                        Thinking…
-                      </span>
+                      <ThinkingIndicator />
                     ) : (
                       message.parts.map((part, index) => {
                         if (part.type === "text") {
@@ -352,23 +404,19 @@ function ChatConversation({
             })
           )}
           {status === "submitted" && !hasPendingAssistantMessage && (
-            <Message from="assistant" className="flex-row items-start gap-2">
-              <MessageAvatar aria-hidden="true">
+            <Message from="assistant" className="flex-row items-center gap-2">
+              <MessageAvatar aria-hidden="true" className="mt-0">
                 <ChatAvatar
                   seed={
                     members.find((member) => member.id === activeBotId)
                       ?.avatar ?? chatId
                   }
+                  animated
                   className="size-full"
                 />
               </MessageAvatar>
               <MessageContent>
-                <span
-                  role="status"
-                  className="shimmer motion-reduce:shimmer-none"
-                >
-                  Thinking…
-                </span>
+                <ThinkingIndicator />
               </MessageContent>
             </Message>
           )}
