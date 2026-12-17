@@ -7,9 +7,15 @@ import { notFound } from "next/navigation"
 import { ensureBotDesktopReady, getOrCreateBotSandbox } from "@/lib/daytona"
 import { hasPaidPlan } from "@/lib/billing"
 import { getChatById } from "@/queries/chats"
+import {
+  getClerkUsagePeriod,
+  recordDaytonaActivity,
+  UsageLimitError,
+} from "@/lib/usage"
 
 export async function getChatVncConnection(chatId: string) {
-  await auth.protect()
+  const { userId } = await auth()
+  if (!userId) await auth.protect()
 
   const chat = await getChatById(chatId)
   if (!chat) notFound()
@@ -22,6 +28,16 @@ export async function getChatVncConnection(chatId: string) {
   const daytona = new Daytona()
 
   try {
+    const usagePeriod = await getClerkUsagePeriod(userId!)
+    if (!usagePeriod) throw new UsageLimitError("daytona")
+    try {
+      await recordDaytonaActivity(userId!, bot.id, usagePeriod, 3600)
+    } catch (error) {
+      if (error instanceof UsageLimitError) {
+        return { limitReached: true as const }
+      }
+      throw error
+    }
     const sandbox = await getOrCreateBotSandbox(daytona, bot.id, bot.sandboxId)
 
     await ensureBotDesktopReady(sandbox)

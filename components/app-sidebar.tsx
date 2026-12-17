@@ -1,7 +1,7 @@
 "use client"
 
 import { Show, UserButton } from "@clerk/nextjs"
-import { Plus, Search, UsersRound } from "lucide-react"
+import { Gauge, Plus, Search, UsersRound } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { Suspense, useEffect, useState, type ReactNode } from "react"
 
@@ -204,7 +204,15 @@ export function AppSidebar({
                     userButtonOuterIdentifier: { flex: 1, textAlign: "left" },
                   },
                 }}
-              />
+              >
+                <UserButton.MenuItems>
+                  <UserButton.Link
+                    label="Usage"
+                    labelIcon={<Gauge className="size-4" />}
+                    href="/usage"
+                  />
+                </UserButton.MenuItems>
+              </UserButton>
             </div>
           </Show>
         </Suspense>

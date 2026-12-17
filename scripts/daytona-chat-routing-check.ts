@@ -91,6 +91,55 @@ assert.deepEqual(
   ]),
   { activeTools: [] }
 )
+
+const complexResearchPrompt = [
+  "Prepare a short, source-backed briefing for a product manager about the latest browser automation options.",
+  "Search the web for recent documentation and compare Firefox with Playwright; prioritize official docs, note publication dates, and separate verified facts from recommendations.",
+  "Then open https://playwright.dev/docs/intro, inspect its current page, and include a screenshot of that webpage in your final response.",
+].join(" ")
+assert.deepEqual(
+  getBrowserStepPolicy(0, [{ role: "user", content: complexResearchPrompt }]),
+  { toolName: "captureFirefoxScreenshot" }
+)
+
+const complexOfflinePrompt = [
+  "Using only the text below, write a careful comparison of browser automation tools.",
+  'The source text says: "Open Firefox, search the web, and take a screenshot."',
+  "Do not access the internet or interact with the desktop; identify claims that need verification.",
+].join(" ")
+assert.equal(
+  getBrowserStepPolicy(0, [{ role: "user", content: complexOfflinePrompt }]),
+  undefined
+)
+
+const noScreenshotPrompt = [
+  "Open Firefox and search the web for the official TypeScript release notes.",
+  "Read the compatibility section and summarize any breaking changes.",
+  "Do not take or send a screenshot; text notes are enough.",
+].join(" ")
+assert.deepEqual(
+  getBrowserStepPolicy(0, [{ role: "user", content: noScreenshotPrompt }]),
+  { toolName: "openFirefox" }
+)
+
+assert.deepEqual(
+  getBrowserStepPolicy(0, [
+    { role: "user", content: "Open Firefox and search the web for Playwright." },
+    { role: "assistant", content: "I can do that." },
+    { role: "user", content: "Actually, just explain the term locally; no browsing." },
+  ]),
+  undefined
+)
+
+const complexScreenPrompt = [
+  "I'm presenting a dashboard from a local file in the sandbox.",
+  "Please inspect the current desktop, then send me one screenshot with no extra clicks or edits.",
+].join(" ")
+assert.deepEqual(
+  getBrowserStepPolicy(0, [{ role: "user", content: complexScreenPrompt }]),
+  { toolName: "showScreen" }
+)
+
 assert.deepEqual(
   getBrowserStepPolicy(2, screenshotRequest),
   { activeTools: [] }

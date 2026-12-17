@@ -15,6 +15,13 @@
       "when": 1797141530130,
       "tag": "0001_calm_purple_man",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797489213361,
+      "tag": "0002_curvy_james_howlett",
+      "breakpoints": true
     }
   ]
 }

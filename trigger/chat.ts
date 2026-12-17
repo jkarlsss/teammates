@@ -6,6 +6,13 @@ import { chat } from "@trigger.dev/sdk/ai"
 
 import { db } from "@/lib/db"
 import { bots, chatMembers, chats } from "@/lib/db/schema"
+import {
+  assertAiUsageAvailable,
+  reserveAiStep,
+  releaseAiStep,
+  settleAiStep,
+  UsageLimitError,
+} from "@/lib/usage"
 import { readBotMemory } from "@/lib/daytona"
 import { getComputerTools } from "@/trigger/computer-tools"
 import {
@@ -81,6 +88,12 @@ async function getBaseInstructions(
 
 export const teammatesChat = chat.agent({
   id: "teammates-chat",
+  uiMessageStreamOptions: {
+    onError: (error: unknown) =>
+      error instanceof UsageLimitError
+        ? error.message
+        : "We couldn't complete this reply. Please try again.",
+  },
   clientDataSchema: z
     .object({
       botId: z.string().optional(),
@@ -90,35 +103,67 @@ export const teammatesChat = chat.agent({
     .default({}),
   tools: async ({ chatId, clientData }) => {
     const groupChatId = resolveGroupChatId(chatId, clientData?.groupChatId)
-    const computerTools = await getComputerTools(
-      groupChatId,
-      clientData?.botId
-    )
+    const [owner] = await db
+      .select({ userId: chats.userId })
+      .from(chats)
+      .where(eq(chats.id, groupChatId))
+      .limit(1)
+    if (!owner) throw new Error("This chat is unavailable.")
+    await assertAiUsageAvailable(owner.userId)
+
+    const computerTools = await getComputerTools(groupChatId, clientData?.botId)
     const handoffTool =
       clientData?.canHandoff === false
         ? undefined
         : await getHandoffTool(groupChatId)
 
-    return { ...computerTools, ...(handoffTool ? { handoff: handoffTool } : {}) }
+    return {
+      ...computerTools,
+      ...(handoffTool ? { handoff: handoffTool } : {}),
+    }
   },
   onTurnComplete: () => {
     // End this worker run after every reply so later turns pick up the latest
     // deployment, including updated tools such as openFirefox.
     chat.endRun()
   },
-  run: async ({ chatId, messages, signal, streamText, tools, clientData }) =>
-    streamText({
+  run: async ({ chatId, messages, signal, streamText, tools, clientData }) => {
+    const groupChatId = resolveGroupChatId(chatId, clientData?.groupChatId)
+    const [owner] = await db
+      .select({ userId: chats.userId })
+      .from(chats)
+      .where(eq(chats.id, groupChatId))
+      .limit(1)
+    if (!owner) throw new Error("This chat is unavailable.")
+
+    const usagePeriod = await assertAiUsageAvailable(owner.userId)
+
+    let pendingReservation = 0
+    let promptCharacters = JSON.stringify(messages).length
+    const systemPrompt = await getBaseInstructions(
+      chatId,
+      clientData?.botId,
+      groupChatId,
+      clientData?.canHandoff !== false && groupChatId === chatId
+    )
+    promptCharacters += systemPrompt.length
+
+    return streamText({
       model: google("gemini-3.1-flash-lite"),
-      system: await getBaseInstructions(
-        chatId,
-        clientData?.botId,
-        resolveGroupChatId(chatId, clientData?.groupChatId),
-        clientData?.canHandoff !== false &&
-          resolveGroupChatId(chatId, clientData?.groupChatId) === chatId
-      ),
+      system: systemPrompt,
       messages,
       tools,
-      prepareStep: ({ stepNumber, steps }) => {
+      maxOutputTokens: 4096,
+      prepareStep: async ({ stepNumber, steps }) => {
+        const reservation = await reserveAiStep(
+          owner.userId,
+          usagePeriod,
+          promptCharacters,
+          4096
+        )
+        if (reservation === null) throw new UsageLimitError("ai")
+        pendingReservation = reservation
+
         if (isFinalChatStep(stepNumber)) return { toolChoice: "none" }
 
         const policy = getBrowserStepPolicy(stepNumber, messages, steps)
@@ -134,7 +179,30 @@ export const teammatesChat = chat.agent({
 
         return { toolChoice: { type: "tool", toolName: policy.toolName } }
       },
+      onStepEnd: async (event: {
+        usage: { inputTokens?: number | null; outputTokens?: number | null }
+      }) => {
+        if (pendingReservation === 0) return
+        const inputTokens = event.usage.inputTokens ?? 0
+        const outputTokens = event.usage.outputTokens ?? 0
+        await settleAiStep(
+          owner.userId,
+          usagePeriod,
+          pendingReservation,
+          inputTokens,
+          outputTokens
+        )
+        promptCharacters += inputTokens + outputTokens
+        pendingReservation = 0
+      },
+      onEnd: async () => {
+        if (pendingReservation > 0) {
+          await releaseAiStep(owner.userId, usagePeriod, pendingReservation)
+          pendingReservation = 0
+        }
+      },
       stopWhen: isStepCount(MAX_CHAT_STEPS),
       abortSignal: signal,
-    }),
+    })
+  },
 })

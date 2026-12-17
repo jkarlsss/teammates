@@ -16,10 +16,7 @@ import {
   ensureFirefoxWebDriver,
   isFirefoxScreenshotTarget,
 } from "@/lib/daytona-browser"
-import {
-  ensureBotDesktopReady,
-  getOrCreateBotSandbox,
-} from "@/lib/daytona"
+import { ensureBotDesktopReady, getOrCreateBotSandbox } from "@/lib/daytona"
 import {
   BOT_MEMORY_PATH,
   botMemoryContentSchema,
@@ -29,6 +26,11 @@ import {
 } from "@/lib/bot-memory"
 import { db } from "@/lib/db"
 import { bots, chatMembers, chats } from "@/lib/db/schema"
+import {
+  getClerkUsagePeriod,
+  recordDaytonaActivity,
+  UsageLimitError,
+} from "@/lib/usage"
 
 const MAX_TEXT_SIZE = 100_000
 const MAX_TOOL_OUTPUT = 20_000
@@ -52,20 +54,17 @@ const screenshotTargetSchema = z
     isFirefoxScreenshotTarget,
     "Use an HTTP or HTTPS URL, or a file URL inside the bot workspace."
   )
-  .refine(
-    (url) => {
-      try {
-        const target = new URL(url)
-        return (
-          target.protocol !== "file:" ||
-          !isBotMemoryPath(decodeURIComponent(target.pathname))
-        )
-      } catch {
-        return false
-      }
-    },
-    "Persistent memory cannot be accessed through screenshot capture."
-  )
+  .refine((url) => {
+    try {
+      const target = new URL(url)
+      return (
+        target.protocol !== "file:" ||
+        !isBotMemoryPath(decodeURIComponent(target.pathname))
+      )
+    } catch {
+      return false
+    }
+  }, "Persistent memory cannot be accessed through screenshot capture.")
 
 async function getBotSandboxContext(
   chatId: string,
@@ -87,6 +86,14 @@ async function getBotSandboxContext(
 
   const daytona = new Daytona()
   try {
+    const [chat] = await db
+      .select({ userId: chats.userId })
+      .from(chats)
+      .where(eq(chats.id, chatId))
+      .limit(1)
+    const period = chat ? await getClerkUsagePeriod(chat.userId) : null
+    if (!chat || !period) throw new UsageLimitError("daytona")
+    await recordDaytonaActivity(chat.userId, bot.id, period)
     const sandbox = await getOrCreateBotSandbox(daytona, bot.id, bot.sandboxId)
     return { sandboxId: sandbox.id }
   } finally {
@@ -101,6 +108,14 @@ async function withSandbox<T>(
   const daytona = new Daytona()
   try {
     const sandbox = await daytona.v2.get(sandboxId)
+    const [bot] = await db
+      .select({ id: bots.id, userId: bots.userId })
+      .from(bots)
+      .where(eq(bots.sandboxId, sandboxId))
+      .limit(1)
+    const period = bot ? await getClerkUsagePeriod(bot.userId) : null
+    if (!bot || !period) throw new UsageLimitError("daytona")
+    await recordDaytonaActivity(bot.userId, bot.id, period)
     return await action(sandbox)
   } finally {
     await daytona.close()
@@ -184,7 +199,8 @@ export async function getComputerTools(chatId: string, selectedBotId?: string) {
               const details = logs.items.map(({ data }) => data).join("")
               return {
                 success: false,
-                error: "Firefox did not stay running to open the requested page.",
+                error:
+                  "Firefox did not stay running to open the requested page.",
                 details: limited(
                   details ||
                     `Firefox process state was ${processStatus.state}; exit code ${processStatus.exitCode ?? "unknown"}.`
@@ -418,8 +434,16 @@ export async function getComputerTools(chatId: string, selectedBotId?: string) {
       description:
         "Click the sandbox desktop at screenshot coordinates (x 0-1279, y 0-719). Inspect the latest screenshot first; the desktop is 1280x720.",
       inputSchema: z.object({
-        x: z.number().int().min(0).max(SCREEN_WIDTH - 1),
-        y: z.number().int().min(0).max(SCREEN_HEIGHT - 1),
+        x: z
+          .number()
+          .int()
+          .min(0)
+          .max(SCREEN_WIDTH - 1),
+        y: z
+          .number()
+          .int()
+          .min(0)
+          .max(SCREEN_HEIGHT - 1),
         button: z.enum(["left", "right", "middle"]).default("left"),
         double: z.boolean().default(false),
       }),
@@ -433,8 +457,16 @@ export async function getComputerTools(chatId: string, selectedBotId?: string) {
       description:
         "Move the pointer using screenshot coordinates (x 0-1279, y 0-719). Inspect the latest screenshot first; the desktop is 1280x720.",
       inputSchema: z.object({
-        x: z.number().int().min(0).max(SCREEN_WIDTH - 1),
-        y: z.number().int().min(0).max(SCREEN_HEIGHT - 1),
+        x: z
+          .number()
+          .int()
+          .min(0)
+          .max(SCREEN_WIDTH - 1),
+        y: z
+          .number()
+          .int()
+          .min(0)
+          .max(SCREEN_HEIGHT - 1),
       }),
       execute: async (input) =>
         withSandbox(sandboxId, async (sandbox) => {
@@ -446,8 +478,16 @@ export async function getComputerTools(chatId: string, selectedBotId?: string) {
       description:
         "Scroll the sandbox desktop at screenshot coordinates (x 0-1279, y 0-719). Inspect the latest screenshot first; the desktop is 1280x720.",
       inputSchema: z.object({
-        x: z.number().int().min(0).max(SCREEN_WIDTH - 1),
-        y: z.number().int().min(0).max(SCREEN_HEIGHT - 1),
+        x: z
+          .number()
+          .int()
+          .min(0)
+          .max(SCREEN_WIDTH - 1),
+        y: z
+          .number()
+          .int()
+          .min(0)
+          .max(SCREEN_HEIGHT - 1),
         direction: z.enum(["up", "down"]),
         amount: z.number().int().min(1).max(20).default(3),
       }),

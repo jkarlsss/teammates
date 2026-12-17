@@ -1216,6 +1216,7 @@ export const PromptInputSubmit = ({
   status,
   onStop,
   onClick,
+  disabled,
   children,
   ...props
 }: PromptInputSubmitProps) => {
@@ -1245,12 +1246,23 @@ export const PromptInputSubmit = ({
 
   return (
     <InputGroupButton
-      aria-label={isGenerating ? "Stop" : "Submit"}
-      className={cn(className)}
+      aria-label={
+        status === "submitted"
+          ? "Generating response"
+          : isGenerating
+            ? "Stop"
+            : "Submit"
+      }
+      className={cn(
+        className,
+        status === "submitted" &&
+          "bg-transparent opacity-100 hover:bg-transparent"
+      )}
+      disabled={disabled || status === "submitted"}
       onClick={handleClick}
       size={size}
       type={isGenerating && onStop ? "button" : "submit"}
-      variant={variant}
+      variant={status === "submitted" ? "ghost" : variant}
       {...props}
     >
       {children ?? Icon}

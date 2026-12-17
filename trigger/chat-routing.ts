@@ -40,8 +40,9 @@ export function getBrowserStepPolicy(
   messages: ChatMessage[],
   steps: BrowserStep[] = []
 ): BrowserStepPolicy | undefined {
-  const text = getLastUserMessageText(messages)
+  const text = stripQuotedText(getLastUserMessageText(messages))
   if (!text) return undefined
+  if (explicitlyDeclinesBrowser(text)) return undefined
 
   const browserLaunchSucceeded = steps.some((step) =>
     step.toolResults?.some(
@@ -132,9 +133,22 @@ function shouldUseBrowser(text: string): boolean {
 }
 
 function requestsScreenshot(text: string): boolean {
-  return /\b(?:screenshots?|screen\s*shots?|capture\s+(?:the\s+)?screen|take\s+(?:a\s+)?screenshot|send\s+(?:me\s+)?(?:the\s+)?screenshot)\b/i.test(
+  const screenshotRequest =
+    /\b(?:screenshots?|screen\s*shots?|capture\s+(?:the\s+)?screen|take\s+(?:a\s+)?screenshot|send\s+(?:me\s+)?(?:the\s+)?screenshot)\b/i
+  const screenshotDecline =
+    /\b(?:do\s+not|don't|never|without)\s+(?:(?:take|send|capture|include|show)(?:\s+(?:or|and))?\s+){0,2}(?:a\s+)?(?:screenshot|screen\s*shot)\b/i
+
+  return screenshotRequest.test(text) && !screenshotDecline.test(text)
+}
+
+function explicitlyDeclinesBrowser(text: string): boolean {
+  return /\b(?:do\s+not|don't|never|without)\s+(?:(?:access|use|open|visit|browse|search|interact\s+with)\s+)?(?:the\s+)?(?:internet|web|browser|firefox|desktop|website|webpage|web\s+page)\b/i.test(
     text
   )
+}
+
+function stripQuotedText(text: string): string {
+  return text.replace(/"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’/g, " ")
 }
 
 function requestsWebpageScreenshot(text: string): boolean {

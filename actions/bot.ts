@@ -1,7 +1,7 @@
 "use server"
 
 import { auth } from "@clerk/nextjs/server"
-import { and, eq, inArray } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
 import { nanoid } from "nanoid"
 import { revalidatePath } from "next/cache"
 
@@ -10,6 +10,7 @@ import { bots, chatMembers, chats } from "@/lib/db/schema"
 import { createBotSandbox, deleteBotSandbox } from "@/lib/daytona"
 import { hasPaidPlan } from "@/lib/billing"
 import { createBotSchema } from "@/lib/schemas/bot"
+import { UsageLimitError, USAGE_LIMITS } from "@/lib/usage"
 
 export type CreateBotState = {
   success: boolean
@@ -64,15 +65,31 @@ export async function createBot(
   let sandboxId: string | undefined
 
   try {
-    sandboxId = await createBotSandbox(botId)
-
     await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${userId}))`)
+      const existingBots = await tx
+        .select({ id: bots.id })
+        .from(bots)
+        .where(eq(bots.userId, userId))
+
+      if (existingBots.length >= USAGE_LIMITS.activeBots) {
+        throw new UsageLimitError("bots")
+      }
+
       await tx.insert(bots).values({
         id: botId,
         ...parsed.data,
         userId,
-        sandboxId,
       })
+    })
+
+    sandboxId = await createBotSandbox(botId)
+
+    await db.transaction(async (tx) => {
+      await tx
+        .update(bots)
+        .set({ sandboxId, sandboxLastActiveAt: new Date() })
+        .where(and(eq(bots.id, botId), eq(bots.userId, userId)))
 
       const [chat] = await tx
         .insert(chats)
@@ -93,6 +110,18 @@ export async function createBot(
           "Failed to clean up sandbox after bot creation error:",
           cleanupError
         )
+      }
+    }
+
+    await db
+      .delete(bots)
+      .where(and(eq(bots.id, botId), eq(bots.userId, userId)))
+      .catch(() => undefined)
+
+    if (error instanceof UsageLimitError && error.limit === "bots") {
+      return {
+        success: false,
+        error: `Your plan includes up to ${USAGE_LIMITS.activeBots} bots. Delete a bot before creating another.`,
       }
     }
 
@@ -267,9 +296,7 @@ export async function deleteBot(botId: string): Promise<{
           if (!remainingMember) {
             await tx
               .delete(chats)
-              .where(
-                and(eq(chats.id, groupChat.id), eq(chats.userId, userId))
-              )
+              .where(and(eq(chats.id, groupChat.id), eq(chats.userId, userId)))
           }
         }
       }

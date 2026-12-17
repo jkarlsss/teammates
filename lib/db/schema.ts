@@ -2,6 +2,7 @@ import { nanoid } from "nanoid"
 import { relations } from "drizzle-orm"
 import {
   index,
+  integer,
   pgEnum,
   pgTable,
   primaryKey,
@@ -26,6 +27,9 @@ export const bots = pgTable(
     job: text("job").notNull(),
     instructions: text("instructions"),
     sandboxId: text("sandbox_id"),
+    sandboxLastActiveAt: timestamp("sandbox_last_active_at", {
+      withTimezone: true,
+    }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -72,6 +76,26 @@ export const chatMembers = pgTable(
   ]
 )
 
+export const usagePeriods = pgTable(
+  "usage_periods",
+  {
+    userId: text("user_id").notNull(),
+    periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
+    periodEnd: timestamp("period_end", { withTimezone: true }).notNull(),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    aiCostMicros: integer("ai_cost_micros").notNull().default(0),
+    sandboxSeconds: integer("sandbox_seconds").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.periodStart] }),
+    index("usage_periods_period_end_idx").on(table.periodEnd),
+  ]
+)
+
 export const botsRelations = relations(bots, ({ many }) => ({
   memberships: many(chatMembers),
 }))
@@ -103,4 +127,3 @@ export const insertBotSchema = baseInsertBotSchema.extend({
     .min(1, "Describe your bot's job.")
     .max(120),
 })
-
