@@ -10,3 +10,5 @@ export const createGroupChatSchema = z.object({
       "Choose each bot only once."
     ),
 })
+
+export const updateGroupChatSchema = createGroupChatSchema

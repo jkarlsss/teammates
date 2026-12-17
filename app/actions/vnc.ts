@@ -5,6 +5,7 @@ import { Daytona } from "@daytona/sdk"
 import { notFound } from "next/navigation"
 
 import { ensureBotDesktopReady, getOrCreateBotSandbox } from "@/lib/daytona"
+import { hasPaidPlan } from "@/lib/billing"
 import { getChatById } from "@/queries/chats"
 
 export async function getChatVncConnection(chatId: string) {
@@ -12,6 +13,8 @@ export async function getChatVncConnection(chatId: string) {
 
   const chat = await getChatById(chatId)
   if (!chat) notFound()
+
+  if (!(await hasPaidPlan())) return { upgradeRequired: true as const }
 
   const bot = chat.bot
   if (!bot) return null
@@ -39,7 +42,7 @@ export async function getChatVncConnection(chatId: string) {
     websocketUrl.protocol = "wss:"
     websocketUrl.searchParams.set("daytona_token", token.accessToken)
 
-    return websocketUrl.toString()
+    return { url: websocketUrl.toString(), upgradeRequired: false as const }
   } finally {
     await daytona.close()
   }

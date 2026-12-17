@@ -5,15 +5,22 @@ import { and, eq, inArray } from "drizzle-orm"
 import { revalidatePath } from "next/cache"
 
 import { db } from "@/lib/db"
+import { hasPaidPlan } from "@/lib/billing"
 import { bots, chatMembers, chats } from "@/lib/db/schema"
-import { createGroupChatSchema } from "@/lib/schemas/group-chat"
+import {
+  createGroupChatSchema,
+  updateGroupChatSchema,
+} from "@/lib/schemas/group-chat"
 
 export type CreateGroupChatState = {
   success: boolean
   chatId?: string
   error?: string
+  upgradeRequired?: boolean
   fieldErrors?: Partial<Record<"name" | "botIds", string>>
 }
+
+export type UpdateGroupChatState = CreateGroupChatState
 
 export async function createGroupChat(
   _previousState: CreateGroupChatState,
@@ -22,6 +29,10 @@ export async function createGroupChat(
   const { userId } = await auth()
   if (!userId)
     return { success: false, error: "Sign in to create a group chat." }
+
+  if (!(await hasPaidPlan())) {
+    return { success: false, upgradeRequired: true }
+  }
 
   const parsed = createGroupChatSchema.safeParse({
     name: formData.get("name"),
@@ -78,4 +89,124 @@ export async function createGroupChat(
 
   revalidatePath("/", "layout")
   return { success: true, chatId }
+}
+
+export async function updateGroupChat(
+  _previousState: UpdateGroupChatState,
+  chatId: string,
+  formData: FormData
+): Promise<UpdateGroupChatState> {
+  const { userId } = await auth()
+  if (!userId) {
+    return { success: false, error: "Sign in to update a group chat." }
+  }
+
+  if (!(await hasPaidPlan())) {
+    return { success: false, upgradeRequired: true }
+  }
+
+  const parsed = updateGroupChatSchema.safeParse({
+    name: formData.get("name"),
+    botIds: formData.getAll("botIds"),
+  })
+
+  if (!parsed.success) {
+    const fieldErrors: UpdateGroupChatState["fieldErrors"] = {}
+    for (const issue of parsed.error.issues) {
+      const field = issue.path[0]
+      if ((field === "name" || field === "botIds") && !fieldErrors[field]) {
+        fieldErrors[field] = issue.message
+      }
+    }
+    return { success: false, fieldErrors }
+  }
+
+  try {
+    const ownedBots = await db
+      .select({ id: bots.id })
+      .from(bots)
+      .where(and(eq(bots.userId, userId), inArray(bots.id, parsed.data.botIds)))
+
+    if (ownedBots.length !== parsed.data.botIds.length) {
+      return {
+        success: false,
+        error: "One or more selected bots are unavailable.",
+      }
+    }
+
+    const updated = await db.transaction(async (tx) => {
+      const [group] = await tx
+        .update(chats)
+        .set({ name: parsed.data.name })
+        .where(
+          and(
+            eq(chats.id, chatId),
+            eq(chats.userId, userId),
+            eq(chats.kind, "group")
+          )
+        )
+        .returning({ id: chats.id })
+
+      if (!group) return false
+
+      await tx.delete(chatMembers).where(eq(chatMembers.chatId, chatId))
+      await tx
+        .insert(chatMembers)
+        .values(parsed.data.botIds.map((botId) => ({ chatId, botId })))
+      return true
+    })
+
+    if (!updated) {
+      return {
+        success: false,
+        error: "We couldn't update this group chat. Please try again.",
+      }
+    }
+  } catch {
+    return {
+      success: false,
+      error: "We couldn't update this group chat. Please try again.",
+    }
+  }
+
+  revalidatePath("/", "layout")
+  return { success: true }
+}
+
+export async function deleteGroupChat(chatId: string): Promise<{
+  success: boolean
+  error?: string
+}> {
+  const { userId } = await auth()
+  if (!userId) {
+    return { success: false, error: "Sign in to delete a group chat." }
+  }
+
+  try {
+    const [deleted] = await db
+      .delete(chats)
+      .where(
+        and(
+          eq(chats.id, chatId),
+          eq(chats.userId, userId),
+          eq(chats.kind, "group")
+        )
+      )
+      .returning({ id: chats.id })
+
+    if (!deleted) {
+      return {
+        success: false,
+        error: "We couldn't delete this group chat. Please try again.",
+      }
+    }
+  } catch {
+    return {
+      success: false,
+      error: "We couldn't delete this group chat. Please try again.",
+    }
+  }
+
+  revalidatePath("/", "layout")
+  return { success: true }
 }

@@ -5,6 +5,7 @@ import { Monitor, X } from "lucide-react"
 
 import { getChatVncConnection } from "@/app/actions/vnc"
 import { Button } from "@/components/ui/button"
+import { usePlanUpgradeToast } from "@/components/plan-upgrade-toast"
 import {
   Dialog,
   DialogContent,
@@ -24,6 +25,7 @@ export function VncPreview({
   botId: string | null
   botName: string
 }) {
+  const showPlanUpgradeToast = usePlanUpgradeToast()
   const previewHostRef = useRef<HTMLDivElement>(null)
   const dialogHostRef = useRef<HTMLDivElement>(null)
   const rfbRef = useRef<import("@novnc/novnc").default | null>(null)
@@ -40,9 +42,16 @@ export function VncPreview({
     let cancelled = false
 
     getChatVncConnection(chatId)
-      .then((url: string | null) => {
+      .then((result) => {
         if (cancelled) return
-        if (url) setConnectionUrl(url)
+        if (!result) {
+          setState("unavailable")
+          return
+        }
+        if (result.upgradeRequired) {
+          showPlanUpgradeToast()
+          setState("unavailable")
+        } else if (result.url) setConnectionUrl(result.url)
         else setState("unavailable")
       })
       .catch(() => {
@@ -52,7 +61,7 @@ export function VncPreview({
     return () => {
       cancelled = true
     }
-  }, [botId, chatId])
+  }, [botId, chatId, showPlanUpgradeToast])
 
   useEffect(() => {
     if (!connectionUrl || !previewHostRef.current) return

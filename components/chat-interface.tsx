@@ -8,9 +8,10 @@ import {
 import type { ToolUIPart, UIMessage } from "ai"
 import Image from "next/image"
 import { AlertCircle, Check, ChevronDown } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import {
+  canUseChat,
   loadChatTranscript,
   mintChatAccessToken,
   startChatSession,
@@ -29,6 +30,7 @@ import {
   MessageResponse,
 } from "@/components/ai-elements/message"
 import { ChatAvatar } from "@/components/chat-avatar"
+import { usePlanUpgradeToast } from "@/components/plan-upgrade-toast"
 import { Badge } from "@/components/ui/badge"
 import {
   Tool,
@@ -57,6 +59,8 @@ export function ChatInterface({
   kind?: "direct" | "group"
   members?: { id: string; name: string; avatar: string }[]
 }) {
+  const showPlanUpgradeToast = usePlanUpgradeToast()
+  const [hasPaidAccess, setHasPaidAccess] = useState<boolean | null>(null)
   const transport = useTriggerChatTransport<typeof teammatesChat>({
     task: "teammates-chat",
     accessToken: ({ chatId: sessionChatId }) =>
@@ -64,8 +68,21 @@ export function ChatInterface({
     startSession: ({ chatId: sessionChatId }) =>
       startChatSession({ chatId: sessionChatId }),
   })
+  useEffect(() => {
+    let cancelled = false
+
+    canUseChat({ chatId }).then((hasAccess) => {
+      if (cancelled) return
+      setHasPaidAccess(hasAccess)
+      if (!hasAccess) showPlanUpgradeToast()
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [chatId, showPlanUpgradeToast])
   const { messages: initialMessages, isLoading } = useLoadTranscript(
-    chatId,
+    hasPaidAccess ? chatId : undefined,
     loadChatTranscript,
     { transport }
   )
@@ -79,6 +96,7 @@ export function ChatInterface({
       members={members}
       initialMessages={initialMessages}
       transport={transport}
+      hasPaidAccess={hasPaidAccess}
     />
   )
 }
@@ -89,19 +107,27 @@ function ChatConversation({
   transport,
   kind,
   members,
+  hasPaidAccess,
 }: {
   chatId: string
   initialMessages: UIMessage[]
   transport: ReturnType<typeof useTriggerChatTransport>
   kind: "direct" | "group"
   members: { id: string; name: string; avatar: string }[]
+  hasPaidAccess: boolean | null
 }) {
+  const showPlanUpgradeToast = usePlanUpgradeToast()
   const { messages, sendMessage, status, error, stop } = useChat({
     id: chatId,
     messages: initialMessages,
     transport,
     resume: initialMessages.length > 0,
   })
+  useEffect(() => {
+    if (error?.message.includes("PAID_PLAN_REQUIRED")) {
+      showPlanUpgradeToast()
+    }
+  }, [error, showPlanUpgradeToast])
   const [input, setInput] = useState("")
   const [selectedBotId, setSelectedBotId] = useState(members[0]?.id ?? "")
   const selectedBot =
@@ -284,6 +310,14 @@ function ChatConversation({
           className="bg-background"
           onSubmit={async ({ text }) => {
             if (!text.trim() || status !== "ready") return
+            if (hasPaidAccess !== true) {
+              if (hasPaidAccess === false) showPlanUpgradeToast()
+              return
+            }
+            if (!(await canUseChat({ chatId }))) {
+              showPlanUpgradeToast()
+              return
+            }
             const botMetadata =
               kind === "group" && selectedBot
                 ? { botId: selectedBot.id }

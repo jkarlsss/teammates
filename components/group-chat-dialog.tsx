@@ -35,6 +35,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
+import { usePlanUpgradeToast } from "@/components/plan-upgrade-toast"
 import { createGroupChatSchema } from "@/lib/schemas/group-chat"
 
 type BotOption = { id: string; name: string; avatar: string }
@@ -50,6 +51,7 @@ export function GroupChatDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const router = useRouter()
+  const showPlanUpgradeToast = usePlanUpgradeToast()
   const [name, setName] = useState("")
   const [selectedBotIds, setSelectedBotIds] = useState<string[]>([])
   const [clientErrors, setClientErrors] = useState<
@@ -64,6 +66,8 @@ export function GroupChatDialog({
           onOpenChange(false)
           router.push(`/chats/${result.chatId}`)
         })
+      } else if (result.upgradeRequired) {
+        showPlanUpgradeToast()
       } else if (result.error) {
         toast.add({ title: result.error, type: "error" })
       }

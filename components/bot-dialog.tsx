@@ -42,6 +42,7 @@ import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
+import { usePlanUpgradeToast } from "@/components/plan-upgrade-toast"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { createBotSchema } from "@/lib/schemas/bot"
 
@@ -88,6 +89,7 @@ export function BotDialog({
   }
 } = {}) {
   const router = useRouter()
+  const showPlanUpgradeToast = usePlanUpgradeToast()
   const [internalOpen, setInternalOpen] = useState(false)
   const open = controlledOpen ?? internalOpen
   const setOpen = (nextOpen: boolean) => {
@@ -121,6 +123,8 @@ export function BotDialog({
           type: "success",
         })
         startTransition(() => setOpen(false))
+      } else if (result.upgradeRequired) {
+        showPlanUpgradeToast()
       } else if (result.error) {
         toast.add({ title: result.error, type: "error" })
       }

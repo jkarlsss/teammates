@@ -8,11 +8,13 @@ import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
 import { bots, chatMembers, chats } from "@/lib/db/schema"
 import { createBotSandbox, deleteBotSandbox } from "@/lib/daytona"
+import { hasPaidPlan } from "@/lib/billing"
 import { createBotSchema } from "@/lib/schemas/bot"
 
 export type CreateBotState = {
   success: boolean
   error?: string
+  upgradeRequired?: boolean
   fieldErrors?: Partial<Record<"name" | "job" | "instructions", string>>
 }
 
@@ -26,6 +28,10 @@ export async function createBot(
 
   if (!userId) {
     throw new Error("Unauthorized")
+  }
+
+  if (!(await hasPaidPlan())) {
+    return { success: false, upgradeRequired: true }
   }
 
   const parsed = createBotSchema.safeParse({
