@@ -229,6 +229,9 @@ function ChatConversation({
   const hasPendingAssistantMessage = messages.some(
     (message) => message.role === "assistant" && message.parts.length === 0
   )
+  const latestAssistantMessageId = [...messages]
+    .reverse()
+    .find((message) => message.role === "assistant")?.id
   let activeBotId = members[0]?.id
 
   return (
@@ -303,6 +306,15 @@ function ChatConversation({
                           const textResponse = (
                             <MessageResponse
                               key={`${message.id}-${index}`}
+                              animated={{
+                                animation: "fadeIn",
+                                duration: 160,
+                                sep: "word",
+                              }}
+                              isAnimating={
+                                status === "streaming" &&
+                                message.id === latestAssistantMessageId
+                              }
                               className={
                                 addressedBot
                                   ? "w-auto min-w-0 flex-1 [&>p]:m-0 [&>p]:inline"
